@@ -27,7 +27,11 @@ const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
                 try {
                   if (typeof event.data === "string") {
                     const payload = JSON.parse(event.data);
-                    if (payload && payload.type === "full-reload") {
+                    if (
+                      payload &&
+                      (payload.type === "full-reload" ||
+                        payload.type === "error")
+                    ) {
                       return;
                     }
                   }
@@ -85,6 +89,11 @@ const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
       #studio-app .vditor-preview__action {
         display: none !important;
       }
+      .studio-drop-target {
+        background-color: color-mix(in srgb, var(--accent) 16%, transparent) !important;
+        outline: 1px dashed var(--accent);
+        outline-offset: -1px;
+      }
     </style>
   </head>
   <body
@@ -110,20 +119,27 @@ const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
             本地写作台
           </span>
           <span
-            class="bg-muted text-muted-foreground rounded px-2 py-0.5 text-xs whitespace-nowrap"
-          >
-            仅 DEV 本地可见
-          </span>
-          <span
             id="active-file-path"
             class="text-muted-foreground hidden truncate font-mono text-xs md:inline"
           ></span>
         </div>
 
         <div class="flex shrink-0 items-center gap-2">
+          <label
+            class="border-border hover:border-accent flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs whitespace-nowrap transition select-none"
+            title="编辑停止 1.2 秒后自动保存到本地文件"
+          >
+            <input
+              id="auto-save-toggle"
+              type="checkbox"
+              checked
+              class="accent-accent"
+            />
+            <span>自动保存</span>
+          </label>
           <span
             id="save-status"
-            class="text-muted-foreground text-xs whitespace-nowrap"
+            class="text-muted-foreground min-w-[78px] text-right text-xs whitespace-nowrap"
           >
             已加载
           </span>
@@ -163,28 +179,110 @@ const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
       <!-- Workspace Body -->
       <div class="flex min-h-0 flex-1 overflow-hidden">
-        <!-- Left Sidebar: Post List -->
+        <!-- Left Sidebar: Obsidian-style File Explorer -->
         <aside
-          class="border-border bg-background flex w-64 shrink-0 flex-col border-r"
+          class="border-border bg-background flex w-72 shrink-0 flex-col border-r"
         >
-          <div class="border-border space-y-2 border-b p-3">
-            <button
-              id="new-post-btn"
-              type="button"
-              class="bg-accent text-accent-foreground w-full rounded px-3 py-2 text-xs font-semibold transition hover:opacity-90"
+          <div class="border-border space-y-2 border-b p-2.5">
+            <!-- File Explorer Toolbar -->
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1">
+                <button
+                  id="new-post-btn"
+                  type="button"
+                  title="新建笔记"
+                  class="hover:bg-muted flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition"
+                >
+                  <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                  <span>新建笔记</span>
+                </button>
+                <button
+                  id="new-folder-btn"
+                  type="button"
+                  title="新建文件夹"
+                  class="hover:bg-muted flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition"
+                >
+                  <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 10v6" />
+                    <path d="M9 13h6" />
+                    <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+                  </svg>
+                  <span>新建文件夹</span>
+                </button>
+              </div>
+              <div class="flex items-center gap-0.5">
+                <button
+                  id="toggle-sort-btn"
+                  type="button"
+                  title="切换排序方式（名称 / 发布时间）"
+                  class="text-muted-foreground hover:bg-muted hover:text-foreground rounded px-1.5 py-1 text-[11px] transition"
+                >
+                  名称
+                </button>
+                <button
+                  id="toggle-collapse-btn"
+                  type="button"
+                  title="全部折叠 / 展开"
+                  class="text-muted-foreground hover:bg-muted hover:text-foreground rounded p-1 transition"
+                >
+                  <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="m7 15 5 5 5-5" />
+                    <path d="m7 9 5-5 5 5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Obsidian Search Input -->
+            <div class="relative flex items-center">
+              <input
+                id="post-search-input"
+                type="text"
+                placeholder="搜索笔记 (path: tag: file: OR -)"
+                class="border-border bg-background focus:border-accent w-full rounded border py-1.5 pr-12 pl-2.5 text-xs outline-none"
+              />
+              <div class="absolute right-1.5 flex items-center gap-0.5">
+                <button
+                  id="clear-search-btn"
+                  type="button"
+                  title="清空搜索"
+                  class="text-muted-foreground hover:text-foreground hidden rounded px-1 text-xs"
+                >
+                  ✕
+                </button>
+                <button
+                  id="search-help-btn"
+                  type="button"
+                  title="Obsidian 搜索语法帮助"
+                  class="text-muted-foreground hover:bg-muted hover:text-foreground rounded px-1.5 py-0.5 text-[11px] font-medium"
+                >
+                  ?
+                </button>
+              </div>
+            </div>
+
+            <!-- Obsidian Search Syntax Help Popover -->
+            <div
+              id="search-help-popover"
+              class="border-border bg-background hidden space-y-1 rounded border p-2 text-[11px] leading-relaxed shadow-md"
             >
-              + 新建文章
-            </button>
-            <input
-              id="post-search-input"
-              type="search"
-              placeholder="搜索标题、标签或文件名..."
-              class="border-border bg-background focus:border-accent w-full rounded border px-2.5 py-1.5 text-xs outline-none"
-            />
+              <div class="font-semibold">Obsidian 搜索语法：</div>
+              <div><code>path:notes/</code> 指定路径 · <code>file:文件名</code></div>
+              <div><code>tag:笔记</code> 标签 · <code>content:关键词</code> 正文</div>
+              <div><code>line:(a b)</code> 同行 · <code>section:词</code> 同标题节</div>
+              <div><code>[draft:true]</code> 属性 · <code>/正则/i</code> 正则</div>
+              <div><code>A OR B</code> 或 · <code>-排除</code> · <code>"精确短语"</code></div>
+            </div>
           </div>
+
+          <!-- Folder & File Tree / Search Results -->
           <div
             id="post-list"
-            class="flex-1 space-y-1 overflow-y-auto p-2"
+            tabindex="0"
+            class="flex-1 overflow-y-auto p-1.5 outline-none select-none"
           ></div>
         </aside>
 
@@ -266,12 +364,12 @@ const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
             <div class="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
               <label class="flex flex-col gap-1 lg:col-span-6">
                 <span class="text-muted-foreground font-medium">
-                  简介 (description) *
+                  简介 (description)
                 </span>
                 <input
                   id="fm-description"
                   type="text"
-                  placeholder="一句话概括文章内容，用于列表页与 SEO 描述"
+                  placeholder="可选，留空则不写入描述"
                   class="border-border bg-background focus:border-accent rounded border px-2.5 py-1.5 text-xs outline-none"
                 />
               </label>
@@ -288,6 +386,13 @@ const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
                     >
                       草稿状态下博客详情页不显示
                     </span>
+                    <button
+                      id="toggle-images-btn"
+                      type="button"
+                      class="text-accent hover:underline"
+                    >
+                      图片管理
+                    </button>
                     <button
                       id="toggle-advanced-btn"
                       type="button"
@@ -309,6 +414,45 @@ const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
                   />
                 </div>
               </div>
+            </div>
+
+            <!-- Collapsible Image Manager Panel -->
+            <div
+              id="post-images-panel"
+              class="border-border hidden space-y-2 border-t pt-2.5"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-muted-foreground font-medium">
+                  文章媒体（支持图片与 MP4/WebM 动图，安全删除会同步移除正文引用并清理磁盘文件）
+                </span>
+                <div class="flex items-center gap-2">
+                  <button
+                    id="clean-broken-images-btn"
+                    type="button"
+                    class="hidden rounded border border-amber-500/40 px-2 py-0.5 text-[11px] text-amber-500 transition hover:bg-amber-500/10"
+                  >
+                    移除失效引用
+                  </button>
+                  <button
+                    id="clean-unused-images-btn"
+                    type="button"
+                    class="hidden rounded border border-red-500/40 px-2 py-0.5 text-[11px] text-red-500 transition hover:bg-red-500/10"
+                  >
+                    清理未引用图片
+                  </button>
+                  <button
+                    id="refresh-images-btn"
+                    type="button"
+                    class="border-border hover:border-accent rounded border px-2 py-0.5 text-[11px] transition"
+                  >
+                    刷新
+                  </button>
+                </div>
+              </div>
+              <div
+                id="post-images-list"
+                class="flex flex-wrap gap-2"
+              ></div>
             </div>
 
             <!-- Collapsible Advanced Fields -->
@@ -388,72 +532,44 @@ const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
       </div>
     </div>
 
-    <!-- New Post Modal -->
+    <!-- Obsidian-style Context Menu -->
     <div
-      id="new-post-modal"
-      class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4"
+      id="studio-context-menu"
+      class="border-border bg-background fixed z-50 hidden min-w-[216px] rounded-lg border py-1.5 text-xs shadow-2xl select-none"
+    ></div>
+    <div
+      id="studio-context-submenu"
+      class="border-border bg-background fixed z-50 hidden min-w-[180px] rounded-lg border py-1.5 text-xs shadow-2xl select-none"
+    ></div>
+
+    <!-- Move To Folder Quick-Switcher Modal -->
+    <div
+      id="move-modal"
+      class="fixed inset-0 z-50 hidden items-start justify-center bg-black/50 pt-24 p-4"
     >
       <div
-        class="border-border bg-background w-full max-w-md space-y-4 rounded-lg border p-5 shadow-xl"
+        class="border-border bg-background w-full max-w-md space-y-2.5 rounded-lg border p-3.5 shadow-2xl"
       >
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold">新建文章</h2>
+          <h2 id="move-modal-title" class="text-sm font-semibold">移动到文件夹</h2>
           <button
-            id="close-new-modal-btn"
+            id="close-move-modal-btn"
             type="button"
-            class="text-muted-foreground hover:text-foreground text-sm"
+            class="text-muted-foreground hover:text-foreground text-xs"
           >
             ✕
           </button>
         </div>
-        <div class="space-y-3 text-xs">
-          <label class="flex flex-col gap-1">
-            <span class="text-muted-foreground font-medium">文章标题 *</span>
-            <input
-              id="new-post-title"
-              type="text"
-              placeholder="例如：Transformer 注意力机制笔记"
-              class="border-border bg-background focus:border-accent rounded border px-3 py-2 text-sm outline-none"
-            />
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-muted-foreground font-medium">
-              文件 Slug（决定 URL，支持子目录如 notes/my-post，留空自动生成）
-            </span>
-            <input
-              id="new-post-slug"
-              type="text"
-              placeholder="例如：transformer-attention-notes"
-              class="border-border bg-background focus:border-accent rounded border px-3 py-2 font-mono text-xs outline-none"
-            />
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-muted-foreground font-medium">文件格式</span>
-            <select
-              id="new-post-ext"
-              class="border-border bg-background focus:border-accent rounded border px-3 py-2 text-xs outline-none"
-            >
-              <option value="md">.md（标准 Markdown）</option>
-              <option value="mdx">.mdx（支持嵌入组件）</option>
-            </select>
-          </label>
-        </div>
-        <div class="flex justify-end gap-2 pt-2">
-          <button
-            id="cancel-new-post-btn"
-            type="button"
-            class="border-border rounded border px-3 py-1.5 text-xs"
-          >
-            取消
-          </button>
-          <button
-            id="confirm-new-post-btn"
-            type="button"
-            class="bg-accent text-accent-foreground rounded px-4 py-1.5 text-xs font-medium"
-          >
-            创建并开始写作
-          </button>
-        </div>
+        <input
+          id="move-search-input"
+          type="text"
+          placeholder="输入文件夹路径筛选..."
+          class="border-border bg-background focus:border-accent w-full rounded border px-2.5 py-1.5 text-xs outline-none"
+        />
+        <div
+          id="move-folder-list"
+          class="max-h-64 space-y-0.5 overflow-y-auto"
+        ></div>
       </div>
     </div>
 

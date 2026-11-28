@@ -103,8 +103,12 @@ export function serializePostContent(
 
   output.featured = Boolean(fm.featured);
   output.draft = Boolean(fm.draft);
-  output.tags = fm.tags.length > 0 ? fm.tags : ["others"];
-  output.description = fm.description.trim();
+  if (fm.tags.length > 0) {
+    output.tags = fm.tags;
+  }
+  if (fm.description.trim()) {
+    output.description = fm.description.trim();
+  }
 
   if (fm.ogImage.trim()) output.ogImage = fm.ogImage.trim();
   if (fm.canonicalURL.trim()) output.canonicalURL = fm.canonicalURL.trim();
@@ -125,6 +129,9 @@ export function serializePostContent(
   );
 
   const normalizedBody = body.replace(/\r\n/g, "\n").trimEnd();
+  if (!normalizedBody) {
+    return `---\n${unquotedDates}\n---\n`;
+  }
   return `---\n${unquotedDates}\n---\n\n${normalizedBody}\n`;
 }
 

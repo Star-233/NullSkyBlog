@@ -1,17 +1,57 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AstroIntegration } from "astro";
 import {
+  createStudioFolder,
   createStudioPost,
+  deleteStudioEntry,
   deleteStudioPost,
+  duplicateStudioEntry,
   getGitStatus,
   getVditorDistDir,
-  listStudioPosts,
+  listPostImages,
+  listStudioTree,
+  moveStudioEntry,
   publishToGitHub,
+  removePostImageFiles,
+  renameStudioEntry,
+  revealInExplorer,
   saveStudioPost,
   saveUploadedImage,
+  stripPostImagesAndSave,
   tryServeStaticFile,
 } from "./server";
 import type { StudioFrontmatter } from "./types";
+
+interface StudioViteServer {
+  moduleGraph?: {
+    idToModuleMap: Map<string, { id: string | null; file: string | null }>;
+    invalidateModule: (mod: never) => void;
+  };
+}
+
+async function syncAstroAndInvalidate(
+  server: StudioViteServer,
+  refreshContent?: (options: Record<string, unknown>) => Promise<void>,
+  hint?: string
+): Promise<void> {
+  if (refreshContent) {
+    await refreshContent({});
+  }
+  const mods = server.moduleGraph?.idToModuleMap;
+  if (!mods) return;
+  for (const mod of mods.values()) {
+    const id = mod.id || "";
+    const file = mod.file || "";
+    if (
+      id.includes("content-assets") ||
+      id.includes("content-modules") ||
+      id.includes("astro:content") ||
+      (hint && (id.includes(hint) || file.includes(hint)))
+    ) {
+      server.moduleGraph?.invalidateModule(mod as never);
+    }
+  }
+}
 
 async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
   const chunks: Buffer[] = [];
@@ -89,10 +129,24 @@ export function localStudio(): AstroIntegration {
             }
           }
 
-          // 2. Serve src/assets/images/ for Vditor's relative image previews (../../assets/images/...)
+          // 2. Serve src/assets/images/ and public/media/ for Vditor previews
           if (pathname.startsWith("/assets/images/")) {
             const rel = pathname.slice("/assets/images/".length);
             const file = await tryServeStaticFile(assetsImagesDir, rel);
+            if (file) {
+              res.statusCode = 200;
+              res.setHeader("Content-Type", file.contentType);
+              res.end(file.content);
+              return;
+            }
+          }
+
+          if (pathname.startsWith("/media/")) {
+            const rel = pathname.slice("/media/".length);
+            const file = await tryServeStaticFile(
+              `${rootDir}/public/media`,
+              rel
+            );
             if (file) {
               res.statusCode = 200;
               res.setHeader("Content-Type", file.contentType);
@@ -110,8 +164,8 @@ export function localStudio(): AstroIntegration {
           const route = pathname.slice(apiPrefix.length);
           try {
             if (req.method === "GET" && route === "/posts") {
-              const posts = await listStudioPosts(rootDir);
-              sendJson(res, 200, { posts });
+              const tree = await listStudioTree(rootDir);
+              sendJson(res, 200, tree);
               return;
             }
 
@@ -122,17 +176,58 @@ export function localStudio(): AstroIntegration {
                 body: string;
               }>(req);
               const post = await saveStudioPost(rootDir, body);
-              if (refreshContent) {
-                await refreshContent({});
-              }
+              await syncAstroAndInvalidate(server, refreshContent, post.relPath);
+              sendJson(res, 200, { post });
+              return;
+            }
+
+            if (req.method === "POST" && route === "/posts/images") {
+              const body = await readJsonBody<{
+                postFilePath: string;
+                body?: string;
+              }>(req);
+              const result = await listPostImages(rootDir, {
+                ...body,
+                basePath,
+              });
+              sendJson(res, 200, result);
+              return;
+            }
+
+            if (req.method === "POST" && route === "/posts/images/delete") {
+              const body = await readJsonBody<{
+                postFilePath: string;
+                relativePaths: string[];
+                frontmatter?: Partial<StudioFrontmatter>;
+                body?: string;
+              }>(req);
+              const post = await stripPostImagesAndSave(rootDir, body);
+              await syncAstroAndInvalidate(server, refreshContent, post.relPath);
+              await removePostImageFiles(rootDir, {
+                postFilePath: body.postFilePath,
+                relativePaths: body.relativePaths,
+              });
+              sendJson(res, 200, { post });
+              return;
+            }
+
+            if (req.method === "POST" && route === "/posts/images/clean-broken") {
+              const body = await readJsonBody<{
+                postFilePath: string;
+                relativePaths: string[];
+                frontmatter?: Partial<StudioFrontmatter>;
+                body?: string;
+              }>(req);
+              const post = await stripPostImagesAndSave(rootDir, body);
+              await syncAstroAndInvalidate(server, refreshContent, post.relPath);
               sendJson(res, 200, { post });
               return;
             }
 
             if (req.method === "POST" && route === "/posts/create") {
               const body = await readJsonBody<{
-                title: string;
-                slug?: string;
+                folder?: string;
+                name?: string;
                 ext?: "md" | "mdx";
               }>(req);
               const post = await createStudioPost(rootDir, body);
@@ -153,13 +248,90 @@ export function localStudio(): AstroIntegration {
               return;
             }
 
+            if (req.method === "POST" && route === "/folders/create") {
+              const body = await readJsonBody<{
+                parentFolder?: string;
+                name?: string;
+              }>(req);
+              const result = await createStudioFolder(rootDir, body);
+              sendJson(res, 200, result);
+              return;
+            }
+
+            if (req.method === "POST" && route === "/fs/rename") {
+              const body = await readJsonBody<{
+                type: "file" | "folder";
+                path: string;
+                newName: string;
+              }>(req);
+              const result = await renameStudioEntry(rootDir, body);
+              if (refreshContent) {
+                await refreshContent({});
+              }
+              sendJson(res, 200, result);
+              return;
+            }
+
+            if (req.method === "POST" && route === "/fs/move") {
+              const body = await readJsonBody<{
+                type: "file" | "folder";
+                path: string;
+                targetFolder: string;
+              }>(req);
+              const result = await moveStudioEntry(rootDir, body);
+              if (refreshContent) {
+                await refreshContent({});
+              }
+              sendJson(res, 200, result);
+              return;
+            }
+
+            if (req.method === "POST" && route === "/fs/duplicate") {
+              const body = await readJsonBody<{
+                type: "file" | "folder";
+                path: string;
+              }>(req);
+              const result = await duplicateStudioEntry(rootDir, body);
+              if (refreshContent) {
+                await refreshContent({});
+              }
+              sendJson(res, 200, result);
+              return;
+            }
+
+            if (req.method === "POST" && route === "/fs/delete") {
+              const body = await readJsonBody<{
+                type: "file" | "folder";
+                path: string;
+              }>(req);
+              await deleteStudioEntry(rootDir, body);
+              if (refreshContent) {
+                await refreshContent({});
+              }
+              sendJson(res, 200, { ok: true });
+              return;
+            }
+
+            if (req.method === "POST" && route === "/fs/reveal") {
+              const body = await readJsonBody<{
+                type: "file" | "folder" | "root";
+                path?: string;
+              }>(req);
+              await revealInExplorer(rootDir, body);
+              sendJson(res, 200, { ok: true });
+              return;
+            }
+
             if (req.method === "POST" && route === "/upload") {
               const body = await readJsonBody<{
                 postFilePath: string;
                 filename: string;
                 dataBase64: string;
               }>(req);
-              const result = await saveUploadedImage(rootDir, body);
+              const result = await saveUploadedImage(rootDir, {
+                ...body,
+                basePath,
+              });
               sendJson(res, 200, result);
               return;
             }
