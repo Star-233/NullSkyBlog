@@ -1,6 +1,6 @@
-import type { CollectionEntry } from "astro:content";
 import { postFilter } from "./postFilter";
 import { slugifyStr } from "./slugify";
+import type { VaultCollectionEntry } from "./entryMeta";
 
 type Tag = {
   tag: string;
@@ -8,16 +8,12 @@ type Tag = {
 };
 
 /**
- * Builds a de-duplicated, sorted tag list from posts.
- *
- * - Drafts and scheduled posts are excluded via `postFilter()`
- * - `tag` is the slug used in URLs; `tagName` is the original label for display
- * - Uniqueness is based on the slug (so differently-cased labels collapse)
+ * Builds a de-duplicated, sorted tag list from posts and/or notes.
  */
-export function getUniqueTags(posts: CollectionEntry<"posts">[]) {
-  const tags: Tag[] = posts
+export function getUniqueTags(entries: VaultCollectionEntry[]) {
+  const tags: Tag[] = entries
     .filter(postFilter)
-    .flatMap(post => post.data.tags)
+    .flatMap(entry => entry.data.tags)
     .map(tag => ({ tag: slugifyStr(tag), tagName: tag }))
     .filter(
       (value, index, self) =>

@@ -17,11 +17,9 @@ import {
 } from "@shikijs/transformers";
 import { transformerFileName } from "./src/utils/transformers/fileName";
 import { rehypeTableWrapper } from "./src/utils/rehypeTableWrapper";
-import {
-  inlineTocDeprecation,
-  rehypeInlineToc,
-} from "./src/utils/rehypeInlineToc";
-import { localStudio } from "./src/studio/integration";
+import { inlineTocDeprecation, rehypeInlineToc } from "./src/utils/rehypeInlineToc";
+import { remarkObsidian } from "./src/utils/obsidian/remarkObsidian";
+import { obsidianVaultIntegration } from "./src/utils/obsidian/integration";
 import config from "./astro-paper.config";
 
 export default defineConfig({
@@ -35,7 +33,7 @@ export default defineConfig({
         config.features?.showArchives !== false || !/\/archives\/?$/.test(page),
     }),
     inlineTocDeprecation(),
-    localStudio(),
+    obsidianVaultIntegration(),
   ],
   i18n: {
     locales: ["zh-cn"],
@@ -49,7 +47,7 @@ export default defineConfig({
     // stay in package.json so a customised config importing them still builds,
     // and are removed in v8.
     processor: unified({
-      remarkPlugins: [remarkMath],
+      remarkPlugins: [remarkObsidian, remarkMath],
       rehypePlugins: [
         rehypeHeadingIds,
         rehypeInlineToc,

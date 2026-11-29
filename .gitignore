@@ -31,3 +31,9 @@ public/pagefind
 
 # docker compose
 compose.override.yaml
+
+# Obsidian vault ephemeral state (keep plugins, templates, and shared vault config tracked)
+src/content/.obsidian/workspace*.json
+src/content/.obsidian/workspaces*.json
+src/content/.obsidian/cache/
+src/content/.trash/

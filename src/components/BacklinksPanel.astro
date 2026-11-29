@@ -1,0 +1,54 @@
+---
+import { getBacklinksForUrl } from "@/utils/obsidian/vaultIndex";
+import { NOTE_STAGE_META } from "@/utils/entryMeta";
+
+type Props = {
+  targetUrl: string;
+};
+
+const { targetUrl } = Astro.props;
+const backlinks = getBacklinksForUrl(targetUrl);
+---
+
+{
+  backlinks.length > 0 && (
+    <section
+      data-pagefind-ignore
+      class="border-border bg-muted/25 my-8 rounded-lg border p-4 sm:p-5"
+    >
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 class="text-base font-semibold">
+          链入此页的笔记（反向链接 · {backlinks.length}）
+        </h2>
+      </div>
+      <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {backlinks.map(item => {
+          const stageMeta = NOTE_STAGE_META[item.sourceStage];
+          return (
+            <li class="border-border bg-background hover:border-accent rounded-md border p-3 transition">
+              <div class="mb-1 flex items-center justify-between gap-2">
+                <a
+                  href={item.sourceUrl}
+                  data-wikilink-url={item.sourceUrl}
+                  class="text-accent font-medium decoration-dashed underline-offset-4 hover:underline"
+                >
+                  {item.sourceTitle}
+                </a>
+                <span class="text-muted-foreground shrink-0 text-xs">
+                  {item.sourceCollection === "notes"
+                    ? `${stageMeta.emoji} ${stageMeta.label}`
+                    : "📄 文章"}
+                </span>
+              </div>
+              {item.snippet && (
+                <p class="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
+                  {item.snippet}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  )
+}

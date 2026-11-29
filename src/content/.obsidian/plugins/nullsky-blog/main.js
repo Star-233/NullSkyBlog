@@ -174,7 +174,7 @@ class GitPublishModal extends Modal {
     super(app);
     this.plugin = plugin;
     this.gitState = gitState;
-    this.scope =
+    this.pushScope =
       gitState.contentLines.length > 0 || gitState.otherLines.length === 0
         ? plugin.settings.defaultPushScope || "content"
         : "all";
@@ -184,7 +184,7 @@ class GitPublishModal extends Modal {
   }
 
   getActiveLines() {
-    return this.scope === "all" ? this.gitState.allLines : this.gitState.contentLines;
+    return this.pushScope === "all" ? this.gitState.allLines : this.gitState.contentLines;
   }
 
   renderDynamicSection() {
@@ -215,7 +215,7 @@ class GitPublishModal extends Modal {
       this.previewEl.setText("当前所选范围内暂无未提交改动，且无待推送提交。");
     }
 
-    if (this.scope === "content" && otherLines.length > 0) {
+    if (this.pushScope === "content" && otherLines.length > 0) {
       this.hintEl.style.display = "block";
       this.hintEl.setText(
         `提示：除 src/content 外，仓库还有 ${otherLines.length} 项代码/配置改动未包含在本次提交中；如需同步博客代码到线上，可将范围切换为“整个博客仓库”。`
@@ -263,9 +263,9 @@ class GitPublishModal extends Modal {
       .addDropdown(dd => {
         dd.addOption("content", `仅内容目录 src/content (${this.gitState.contentLines.length})`);
         dd.addOption("all", `整个博客仓库 (${this.gitState.allLines.length})`);
-        dd.setValue(this.scope);
+        dd.setValue(this.pushScope);
         dd.onChange(val => {
-          this.scope = val;
+          this.pushScope = val;
           this.renderDynamicSection();
         });
       });
@@ -334,7 +334,7 @@ class GitPublishModal extends Modal {
           try {
             await this.plugin.commitAndPush({
               message: msg,
-              scope: this.scope,
+              scope: this.pushScope,
               pullBeforePush: this.pullBeforePush,
               onStep: stepText => btn.setButtonText(stepText),
             });

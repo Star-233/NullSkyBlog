@@ -1,22 +1,17 @@
-import type { CollectionEntry } from "astro:content";
 import { postFilter } from "./postFilter";
+import { getEntryDates, type VaultCollectionEntry } from "./entryMeta";
 
 /**
- * Returns posts that are eligible to be shown to users, sorted by “last updated”
+ * Returns entries that are eligible to be shown to users, sorted by “last updated”
  * descending (uses `modDatetime` when present, otherwise `pubDatetime`).
- *
- * Note: filtering respects drafts and scheduled posts via `postFilter()`.
  */
-export function getSortedPosts(posts: CollectionEntry<"posts">[]) {
-  return posts
-    .filter(postFilter)
-    .sort(
-      (a, b) =>
-        Math.floor(
-          new Date(b.data.modDatetime ?? b.data.pubDatetime).getTime() / 1000
-        ) -
-        Math.floor(
-          new Date(a.data.modDatetime ?? a.data.pubDatetime).getTime() / 1000
-        )
+export function getSortedPosts<T extends VaultCollectionEntry>(entries: T[]): T[] {
+  return entries.filter(postFilter).sort((a, b) => {
+    const datesA = getEntryDates(a);
+    const datesB = getEntryDates(b);
+    return (
+      Math.floor((datesB.modDatetime ?? datesB.pubDatetime).getTime() / 1000) -
+      Math.floor((datesA.modDatetime ?? datesA.pubDatetime).getTime() / 1000)
     );
+  });
 }

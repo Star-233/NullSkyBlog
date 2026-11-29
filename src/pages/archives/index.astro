@@ -11,6 +11,7 @@ import Main from "@/components/Main.astro";
 import Footer from "@/components/Footer.astro";
 import Card from "@/components/Card.astro";
 import { postFilter } from "@/utils/postFilter";
+import { getEntryDates } from "@/utils/entryMeta";
 import { resolveTimezone } from "@/utils/resolveTimezone";
 import { getPostsByGroupCondition } from "./_utils/getPostsByGroupCondition";
 import { useTranslations } from "@/i18n";
@@ -36,7 +37,7 @@ const monthFormatter = new Intl.DateTimeFormat(locale, { month: "long" });
 // Group by the calendar day the post's byline shows (see Datetime.astro),
 // not by the build machine's local zone.
 const publishDate = (post: CollectionEntry<"posts">) =>
-  dayjs(post.data.pubDatetime).tz(
+  dayjs(getEntryDates(post).pubDatetime).tz(
     resolveTimezone(post.data.timezone ?? config.site.timezone)
   );
 ---
@@ -82,10 +83,10 @@ const publishDate = (post: CollectionEntry<"posts">) =>
                       .sort(
                         (a, b) =>
                           Math.floor(
-                            new Date(b.data.pubDatetime).getTime() / 1000
+                            getEntryDates(b).pubDatetime.getTime() / 1000
                           ) -
                           Math.floor(
-                            new Date(a.data.pubDatetime).getTime() / 1000
+                            getEntryDates(a).pubDatetime.getTime() / 1000
                           )
                       )
                       .map(data => (

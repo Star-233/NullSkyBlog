@@ -1,13 +1,13 @@
 ---
-import type { CollectionEntry } from "astro:content";
+import type { VaultCollectionEntry } from "@/utils/entryMeta";
 import IconEdit from "@/assets/icons/IconEdit.svg";
 import { useTranslations } from "@/i18n";
 import config from "@/config";
 
 type Props = {
-  hideEditPost?: CollectionEntry<"posts">["data"]["hideEditPost"];
+  hideEditPost?: VaultCollectionEntry["data"]["hideEditPost"];
   class?: string;
-  post: CollectionEntry<"posts">;
+  post: VaultCollectionEntry;
 };
 
 const { hideEditPost, post, class: className = "" } = Astro.props;

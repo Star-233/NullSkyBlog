@@ -1,5 +1,6 @@
 ---
 import Layout from "./Layout.astro";
+import WikilinkPreview from "@/components/WikilinkPreview.astro";
 import config from "@/config";
 
 type Props = {
@@ -70,4 +71,5 @@ const structuredDataJson = JSON.stringify(structuredData).replace(
   </Fragment>
 
   <slot />
+  <WikilinkPreview />
 </Layout>

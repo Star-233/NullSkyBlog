@@ -1,0 +1,118 @@
+---
+const graphUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, "")}/vault-graph.json`;
+---
+
+<div
+  id="wikilink-popover"
+  data-graph-url={graphUrl}
+  role="tooltip"
+  class="border-border bg-background/95 pointer-events-none fixed z-50 hidden max-w-xs rounded-lg border p-3 shadow-lg backdrop-blur-sm"
+>
+  <div class="mb-1 flex items-center justify-between gap-2">
+    <span id="wikilink-popover-title" class="text-accent text-sm font-semibold" />
+    <span
+      id="wikilink-popover-badge"
+      class="text-muted-foreground shrink-0 text-[11px]"
+    />
+  </div>
+  <p
+    id="wikilink-popover-summary"
+    class="text-muted-foreground line-clamp-4 text-xs leading-relaxed"
+  />
+</div>
+
+<script is:inline data-astro-rerun>
+  (function initWikilinkPreview() {
+    const popover = document.getElementById("wikilink-popover");
+    const titleEl = document.getElementById("wikilink-popover-title");
+    const badgeEl = document.getElementById("wikilink-popover-badge");
+    const summaryEl = document.getElementById("wikilink-popover-summary");
+    if (!popover || !titleEl || !badgeEl || !summaryEl) return;
+
+    const graphUrl = popover.getAttribute("data-graph-url") || "/vault-graph.json";
+    let hideTimer = null;
+
+    function normalizeKey(rawUrl) {
+      let decoded = String(rawUrl || "");
+      try {
+        decoded = decodeURIComponent(decoded);
+      } catch {}
+      return decoded.split("#")[0].split("?")[0].replace(/\/+$/, "");
+    }
+
+    async function getNodeMap() {
+      if (window.__nullskyVaultNodeMap) return window.__nullskyVaultNodeMap;
+      if (!window.__nullskyVaultGraphPromise) {
+        window.__nullskyVaultGraphPromise = fetch(graphUrl)
+          .then(res => (res.ok ? res.json() : { nodes: [] }))
+          .then(data => {
+            const map = new Map();
+            for (const node of data.nodes || []) {
+              map.set(normalizeKey(node.id), node);
+            }
+            window.__nullskyVaultNodeMap = map;
+            return map;
+          })
+          .catch(() => new Map());
+      }
+      return window.__nullskyVaultGraphPromise;
+    }
+
+    function positionPopover(linkEl) {
+      const rect = linkEl.getBoundingClientRect();
+      const margin = 8;
+      const popRect = popover.getBoundingClientRect();
+      let left = rect.left;
+      if (left + popRect.width > window.innerWidth - 12) {
+        left = Math.max(12, window.innerWidth - popRect.width - 12);
+      }
+      let top = rect.bottom + margin;
+      if (top + popRect.height > window.innerHeight - 12) {
+        top = Math.max(12, rect.top - popRect.height - margin);
+      }
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+    }
+
+    function hidePopover() {
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        popover.classList.add("hidden");
+      }, 80);
+    }
+
+    document.addEventListener("mouseover", async e => {
+      if (window.matchMedia("(pointer: coarse)").matches) return;
+      const target = e.target instanceof Element ? e.target : null;
+      const linkEl = target?.closest("a[data-wikilink-url]");
+      if (!linkEl) return;
+
+      clearTimeout(hideTimer);
+      const rawUrl = linkEl.getAttribute("data-wikilink-url") || "";
+      const key = normalizeKey(rawUrl);
+      const nodeMap = await getNodeMap();
+      const node = nodeMap.get(key);
+      if (!node) return;
+
+      titleEl.textContent = node.title;
+      badgeEl.textContent =
+        node.collection === "notes"
+          ? `${node.stageEmoji} ${node.stageLabel}`
+          : "📄 文章";
+      summaryEl.textContent = node.summary || "暂无摘要";
+      popover.classList.remove("hidden");
+      positionPopover(linkEl);
+    });
+
+    document.addEventListener("mouseout", e => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest("a[data-wikilink-url]")) {
+        hidePopover();
+      }
+    });
+
+    document.addEventListener("astro:before-swap", () => {
+      popover.classList.add("hidden");
+    });
+  })();
+</script>

@@ -117,6 +117,62 @@
     pre {
       @apply focus-visible:outline-accent focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-dashed;
     }
+
+    /* ===== Obsidian Vault & Evergreen Notes ===== */
+    mark.obsidian-highlight {
+      background-color: color-mix(in srgb, #facc15 35%, transparent);
+      color: inherit;
+      padding: 0.05em 0.25em;
+      border-radius: 0.2em;
+    }
+
+    a.obsidian-wikilink {
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-style: solid;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
+    }
+
+    span.obsidian-wikilink-unresolved {
+      color: var(--muted-foreground);
+      border-bottom: 1px dashed var(--border);
+      cursor: help;
+    }
+
+    .obsidian-transclusion {
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      background-color: color-mix(in srgb, var(--muted) 45%, transparent);
+      border-radius: 0.5rem;
+      padding: 0.75rem 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .obsidian-transclusion-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .obsidian-transclusion-stage {
+      font-size: 0.75rem;
+      color: var(--muted-foreground);
+      white-space: nowrap;
+    }
+
+    .obsidian-transclusion-excerpt {
+      margin: 0 !important;
+      font-size: 0.9rem;
+      color: var(--muted-foreground);
+    }
+
+    .obsidian-embed.obsidian-video {
+      margin: 1.25rem 0;
+      text-align: center;
+    }
   }
 
   /* ===== Code Blocks & Syntax Highlighting ===== */
