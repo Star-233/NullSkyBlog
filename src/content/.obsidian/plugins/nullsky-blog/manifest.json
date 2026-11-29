@@ -1,0 +1,10 @@
+{
+  "id": "nullsky-blog",
+  "name": "NullSkyBlog Adapter",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "在 Obsidian Vault（src/content）中快速预览、管理常青笔记阶段、切换草稿状态并一键提交推送到 NullSkyBlog。",
+  "author": "",
+  "authorUrl": "",
+  "isDesktopOnly": true
+}

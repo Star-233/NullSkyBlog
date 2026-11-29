@@ -1,0 +1,33 @@
+{
+  "data_version": 2,
+  "command_timeout": 5,
+  "templates_folder": "templates",
+  "templates_pairs": [],
+  "trigger_on_file_creation_mode": "folder",
+  "only_trigger_for_matching_files": false,
+  "auto_jump_to_cursor": false,
+  "jump_to_cursor_after_file_name": false,
+  "shell_path": "",
+  "user_scripts_folder": "",
+  "folder_templates": [
+    {
+      "folder": "notes",
+      "template": "templates/常青笔记模板.md"
+    },
+    {
+      "folder": "pages",
+      "template": "templates/博客文章模板.md"
+    },
+    {
+      "folder": "posts",
+      "template": "templates/博客文章模板.md"
+    }
+  ],
+  "file_templates": [],
+  "syntax_highlighting": true,
+  "syntax_highlighting_mobile": false,
+  "enabled_templates_hotkeys": [],
+  "startup_templates": [],
+  "intellisense_render": "1",
+  "ignore_folders_on_creation": []
+}

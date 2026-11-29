@@ -1,0 +1,9 @@
+{
+  "attachmentFolderPath": "attachments",
+  "newFileLocation": "folder",
+  "newFileFolderPath": "notes",
+  "useMarkdownLinks": false,
+  "strictLineBreaks": false,
+  "showUnsupportedFiles": true,
+  "promptDelete": false
+}
