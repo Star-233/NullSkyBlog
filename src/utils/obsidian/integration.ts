@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AstroIntegration } from "astro";
-import { getVaultIndex } from "./vaultIndex";
+import { getVaultIndex, setVaultBasePath } from "./vaultIndex";
 
 const CONTENT_TYPE_BY_EXT: Record<string, string> = {
   ".png": "image/png",
@@ -71,6 +71,7 @@ export function obsidianVaultIntegration(): AstroIntegration {
         contentRoot = path.resolve(process.cwd(), "src/content");
         const cleanBase = `/${config.base.replace(/^\/+|\/+$/g, "")}`;
         basePrefix = cleanBase === "/" ? "" : cleanBase;
+        setVaultBasePath(config.base);
       },
 
       "astro:server:setup"({ server }) {

@@ -77,6 +77,40 @@ const VIDEO_EXTS = new Set([".mp4", ".webm", ".mov", ".m4v"]);
 let cachedSnapshot: VaultIndexSnapshot | null = null;
 let cachedAt = 0;
 let cachedBase = "";
+let explicitBasePath: string | null = null;
+let configBaseCache: string | null | undefined = undefined;
+
+function normalizeBasePrefix(rawBase: string): string {
+  const cleaned = `/${String(rawBase || "").replace(/^\/+|\/+$/g, "")}`;
+  return cleaned === "/" ? "" : cleaned;
+}
+
+function readBaseFromAstroConfig(): string | null {
+  if (configBaseCache !== undefined) return configBaseCache;
+  try {
+    const cfgPath = path.resolve(process.cwd(), "astro.config.ts");
+    if (!fs.existsSync(cfgPath)) {
+      configBaseCache = null;
+      return null;
+    }
+    const src = fs.readFileSync(cfgPath, "utf8");
+    const m = /^\s*base\s*:\s*["']([^"']*)["']/m.exec(src);
+    configBaseCache = m ? m[1] : null;
+    return configBaseCache;
+  } catch {
+    configBaseCache = null;
+    return null;
+  }
+}
+
+export function setVaultBasePath(rawBase: string): void {
+  const normalized = normalizeBasePrefix(rawBase);
+  if (explicitBasePath !== normalized) {
+    cachedSnapshot = null;
+  }
+  explicitBasePath = normalized;
+  process.env.NULLSKY_VAULT_BASE = normalized || "/";
+}
 
 function githubSlugCompat(segment: string): string {
   return segment
@@ -258,13 +292,28 @@ function registerMediaKey(
 }
 
 export function getVaultBasePath(): string {
-  const raw =
-    process.env.PUBLIC_BASE_URL ||
-    (typeof import.meta !== "undefined" &&
-      (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL) ||
-    "/NullSkyBlog";
-  const cleaned = `/${String(raw).replace(/^\/+|\/+$/g, "")}`;
-  return cleaned === "/" ? "" : cleaned;
+  if (explicitBasePath !== null) {
+    return explicitBasePath;
+  }
+  const envBase = process.env.PUBLIC_BASE_URL || process.env.NULLSKY_VAULT_BASE;
+  if (envBase) {
+    return normalizeBasePrefix(envBase);
+  }
+  const metaBase =
+    typeof import.meta !== "undefined"
+      ? (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL
+      : undefined;
+  // Note: Vite / Node loaders default import.meta.env.BASE_URL to "/" when
+  // evaluating astro.config.ts plugins; only trust non-root values here and
+  // otherwise fall back to astro.config.ts's configured base.
+  if (metaBase && metaBase !== "/") {
+    return normalizeBasePrefix(metaBase);
+  }
+  const cfgBase = readBaseFromAstroConfig();
+  if (cfgBase !== null) {
+    return normalizeBasePrefix(cfgBase);
+  }
+  return "/NullSkyBlog";
 }
 
 export function getVaultIndex(forceRefresh = false): VaultIndexSnapshot {
