@@ -1,5 +1,4 @@
 ---
-stage: seedling
 tags:
   - GPU
 aliases: []

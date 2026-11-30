@@ -1,19 +1,18 @@
 import type { APIRoute } from "astro";
 import { getBacklinksForUrl, getVaultIndex } from "@/utils/obsidian/vaultIndex";
-import { NOTE_STAGE_META } from "@/utils/entryMeta";
+import { ENTRY_KIND_META } from "@/utils/entryMeta";
 
 export const GET: APIRoute = () => {
   const index = getVaultIndex(true);
 
   const nodes = index.publishedEntries.map(entry => {
-    const stageMeta = NOTE_STAGE_META[entry.stage];
+    const kindMeta = ENTRY_KIND_META[entry.collection];
     return {
       id: entry.url,
       title: entry.title,
       collection: entry.collection,
-      stage: entry.stage,
-      stageLabel: stageMeta.label,
-      stageEmoji: stageMeta.emoji,
+      kindLabel: kindMeta.label,
+      kindEmoji: kindMeta.emoji,
       tags: entry.tags,
       summary: entry.description || entry.excerpt,
       backlinkCount: getBacklinksForUrl(entry.url).length,

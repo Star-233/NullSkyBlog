@@ -1,5 +1,6 @@
 ---
 import { getCollection } from "astro:content";
+import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Breadcrumb from "@/components/Breadcrumb.astro";
@@ -8,13 +9,7 @@ import Footer from "@/components/Footer.astro";
 import Datetime from "@/components/Datetime.astro";
 import { getSortedPosts } from "@/utils/getSortedPosts";
 import { getNoteUrl } from "@/utils/getPostPaths";
-import {
-  getEntryDates,
-  getEntryStage,
-  getEntryTitle,
-  NOTE_STAGE_META,
-  type NoteStage,
-} from "@/utils/entryMeta";
+import { getEntryDates, getEntryTitle } from "@/utils/entryMeta";
 import { getBacklinksForUrl } from "@/utils/obsidian/vaultIndex";
 import { toTransitionName } from "@/utils/toTransitionName";
 import config from "@/config";
@@ -23,23 +18,13 @@ const locale = Astro.currentLocale ?? config.site.lang;
 const notes = await getCollection("notes");
 const sortedNotes = getSortedPosts(notes);
 
-const stageCounts: Record<NoteStage, number> = {
-  seedling: 0,
-  budding: 0,
-  evergreen: 0,
-};
-
 const noteItems = sortedNotes.map(note => {
-  const stage = getEntryStage(note);
-  stageCounts[stage] += 1;
   const title = getEntryTitle(note);
   const { pubDatetime, modDatetime } = getEntryDates(note);
   const url = getNoteUrl(note.id, note.filePath, locale);
   const backlinks = getBacklinksForUrl(url);
   return {
     note,
-    stage,
-    stageMeta: NOTE_STAGE_META[stage],
     title,
     pubDatetime,
     modDatetime,
@@ -48,6 +33,7 @@ const noteItems = sortedNotes.map(note => {
   };
 });
 
+const wipUrl = getRelativeLocaleUrl(locale, "wip");
 const graphUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, "")}/vault-graph.json`;
 ---
 
@@ -58,32 +44,24 @@ const graphUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, "")}/vault-graph.js
 
   <Main
     pageTitle="常青笔记"
-    pageDesc="随写随长、相互链接的原子化笔记库（由 Obsidian Vault 驱动，与博客文章互链）。"
+    pageDesc="验证过的明确观点：标题即结论，相互链接，可被长期引用。"
   >
-    <!-- Stage Filter & Graph Toggle -->
+    <p class="text-muted-foreground -mt-4 mb-6 text-sm italic">
+      还在琢磨的问题见{" "}
+      <a
+        href={wipUrl}
+        class="text-accent decoration-dashed underline-offset-4 hover:underline"
+      >
+        待整理
+      </a>
+      。
+    </p>
+
+    <!-- Search & Graph Toggle -->
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2" id="notes-stage-filters">
-        <button
-          type="button"
-          data-stage="all"
-          class="border-accent bg-accent text-accent-foreground rounded-full border px-3 py-1 text-xs font-medium transition"
-        >
-          全部 ({noteItems.length})
-        </button>
-        {(["seedling", "budding", "evergreen"] as NoteStage[]).map(stage => {
-          const meta = NOTE_STAGE_META[stage];
-          return (
-            <button
-              type="button"
-              data-stage={stage}
-              class="border-border hover:border-accent rounded-full border px-3 py-1 text-xs font-medium transition"
-              title={meta.description}
-            >
-              {meta.emoji} {meta.label} ({stageCounts[stage]})
-            </button>
-          );
-        })}
-      </div>
+      <span class="text-muted-foreground text-xs">
+        共 {noteItems.length} 条常青笔记
+      </span>
 
       <div class="flex items-center gap-2">
         <input
@@ -128,9 +106,8 @@ const graphUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, "")}/vault-graph.js
             <code class="bg-muted rounded px-1.5 py-0.5">notes/</code>{" "}
             目录里新建 Markdown 笔记即可（不需要强制填写标题或日期，支持{" "}
             <code class="bg-muted rounded px-1.5 py-0.5">[[双链]]</code>、
-            <code class="bg-muted rounded px-1.5 py-0.5">![[附件]]</code>、
-            <code class="bg-muted rounded px-1.5 py-0.5">==高亮==</code> 与{" "}
-            <code class="bg-muted rounded px-1.5 py-0.5">stage: seedling | budding | evergreen</code>）。
+            <code class="bg-muted rounded px-1.5 py-0.5">![[附件]]</code> 与{" "}
+            <code class="bg-muted rounded px-1.5 py-0.5">==高亮==</code>）。
           </p>
         </div>
       ) : (
@@ -138,7 +115,6 @@ const graphUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, "")}/vault-graph.js
           {noteItems.map(item => (
             <li
               class="note-card border-border hover:border-accent flex flex-col justify-between rounded-lg border p-4 transition"
-              data-stage={item.stage}
               data-search={`${item.title} ${item.note.data.tags.join(" ")} ${item.note.data.aliases.join(" ")}`.toLowerCase()}
             >
               <div>
@@ -151,12 +127,6 @@ const graphUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, "")}/vault-graph.js
                       {item.title}
                     </span>
                   </a>
-                  <span
-                    class="border-border text-muted-foreground shrink-0 rounded-full border px-2 py-0.5 text-[11px]"
-                    title={item.stageMeta.description}
-                  >
-                    {item.stageMeta.emoji} {item.stageMeta.label}
-                  </span>
                 </div>
 
                 {item.note.data.description && (
@@ -203,36 +173,16 @@ const graphUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, "")}/vault-graph.js
 
 <script is:inline data-astro-rerun>
   (function initNotesPage() {
-    const filterBtns = Array.from(
-      document.querySelectorAll("#notes-stage-filters button[data-stage]")
-    );
     const searchInput = document.getElementById("notes-filter-input");
     const cards = Array.from(document.querySelectorAll("#notes-list .note-card"));
-    let activeStage = "all";
 
     function applyFilter() {
       const q = (searchInput?.value || "").trim().toLowerCase();
       for (const card of cards) {
-        const stageMatch =
-          activeStage === "all" || card.getAttribute("data-stage") === activeStage;
         const text = card.getAttribute("data-search") || "";
         const qMatch = !q || text.includes(q);
-        card.classList.toggle("hidden", !(stageMatch && qMatch));
+        card.classList.toggle("hidden", !qMatch);
       }
-    }
-
-    for (const btn of filterBtns) {
-      btn.addEventListener("click", () => {
-        activeStage = btn.getAttribute("data-stage") || "all";
-        for (const other of filterBtns) {
-          const isCurrent = other === btn;
-          other.classList.toggle("border-accent", isCurrent);
-          other.classList.toggle("bg-accent", isCurrent);
-          other.classList.toggle("text-accent-foreground", isCurrent);
-          other.classList.toggle("border-border", !isCurrent);
-        }
-        applyFilter();
-      });
     }
 
     searchInput?.addEventListener("input", applyFilter);
@@ -351,9 +301,18 @@ const graphUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, "")}/vault-graph.js
         circle.setAttribute("r", String(r));
         circle.setAttribute(
           "fill",
-          n.collection === "notes" ? "var(--accent)" : "var(--foreground)"
+          n.collection === "notes" || n.collection === "wip"
+            ? "var(--accent)"
+            : "var(--foreground)"
         );
-        circle.setAttribute("fill-opacity", n.collection === "notes" ? "0.9" : "0.6");
+        circle.setAttribute(
+          "fill-opacity",
+          n.collection === "notes"
+            ? "0.9"
+            : n.collection === "wip"
+              ? "0.4"
+              : "0.6"
+        );
 
         const label = document.createElementNS(ns, "text");
         label.setAttribute("x", String(n.x));

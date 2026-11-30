@@ -7,25 +7,35 @@ const {
   Notice,
   Modal,
   TFile,
+  Platform,
+  normalizePath,
 } = require("obsidian");
-const path = require("path");
-const http = require("http");
-const https = require("https");
-const { execFile, spawn } = require("child_process");
+
+let desktopNodeModules = null;
+
+function getDesktopNodeModules() {
+  if (!Platform.isDesktopApp) return null;
+  if (desktopNodeModules) return desktopNodeModules;
+  try {
+    desktopNodeModules = {
+      path: require("path"),
+      http: require("http"),
+      https: require("https"),
+      childProcess: require("child_process"),
+    };
+    return desktopNodeModules;
+  } catch {
+    return null;
+  }
+}
 
 const DEFAULT_SETTINGS = {
   devServerUrl: "http://localhost:4321/NullSkyBlog",
+  siteUrl: "https://star-233.github.io/NullSkyBlog",
   repoRootOverride: "",
   autoStartDevServer: true,
   defaultPushScope: "content",
   pullBeforePush: true,
-};
-
-const STAGE_ORDER = ["seedling", "budding", "evergreen"];
-const STAGE_LABELS = {
-  seedling: "🌱 种子",
-  budding: "🌿 培育中",
-  evergreen: "🌲 常青",
 };
 
 function formatShanghaiNow(date = new Date()) {
@@ -69,6 +79,9 @@ function resolveEntryInfo(filePath, frontmatterSlug) {
   } else if (normalized.startsWith("notes/")) {
     collection = "notes";
     rel = normalized.slice("notes/".length);
+  } else if (normalized.startsWith("wip/")) {
+    collection = "wip";
+    rel = normalized.slice("wip/".length);
   } else {
     return null;
   }
@@ -94,10 +107,12 @@ function resolveEntryInfo(filePath, frontmatterSlug) {
 }
 
 function pingUrl(targetUrl, timeoutMs = 1200) {
+  const node = getDesktopNodeModules();
+  if (!node) return Promise.resolve(false);
   return new Promise(resolve => {
     try {
       const parsed = new URL(targetUrl);
-      const client = parsed.protocol === "https:" ? https : http;
+      const client = parsed.protocol === "https:" ? node.https : node.http;
       const req = client.request(
         parsed,
         { method: "HEAD", timeout: timeoutMs },
@@ -119,16 +134,27 @@ function pingUrl(targetUrl, timeoutMs = 1200) {
 }
 
 function openExternalUrl(url) {
-  if (process.platform === "win32") {
-    execFile("cmd", ["/c", "start", "", url], { windowsHide: true });
-  } else if (process.platform === "darwin") {
-    execFile("open", [url]);
-  } else {
-    execFile("xdg-open", [url]);
+  const node = getDesktopNodeModules();
+  if (node?.childProcess) {
+    const { execFile } = node.childProcess;
+    if (process.platform === "win32") {
+      execFile("cmd", ["/c", "start", "", url], { windowsHide: true });
+    } else if (process.platform === "darwin") {
+      execFile("open", [url]);
+    } else {
+      execFile("xdg-open", [url]);
+    }
+    return;
   }
+  window.open(url, "_blank");
 }
 
 function runCommand(bin, args, cwd, options = {}) {
+  const node = getDesktopNodeModules();
+  if (!node?.childProcess) {
+    return Promise.reject(new Error("当前环境不支持本地命令行执行"));
+  }
+  const { execFile } = node.childProcess;
   return new Promise((resolve, reject) => {
     execFile(
       bin,
@@ -167,6 +193,60 @@ function isContentStatusLine(line) {
     filePath.includes("-> src/content/") ||
     filePath.includes('-> "src/content/')
   );
+}
+
+class MobileGitSyncModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.empty();
+    contentEl.createEl("h3", { text: "移动端 Git 同步 (GitSync)" });
+
+    const active = this.app.workspace.getActiveFile();
+    if (active instanceof TFile) {
+      const cache = this.app.metadataCache.getFileCache(active);
+      const fm = cache?.frontmatter || {};
+      const info = resolveEntryInfo(active.path, fm.slug);
+      const isDraft = Boolean(fm.draft) || fm.publish === false;
+      const statusText = info
+        ? `当前笔记：${active.basename}（${isDraft ? "草稿，不会发布" : "公开，推送后自动上线"}）`
+        : `当前文件：${active.path}`;
+      const statusEl = contentEl.createEl("p", { text: statusText });
+      statusEl.style.fontSize = "12px";
+      statusEl.style.color = "var(--text-muted)";
+      statusEl.style.marginBottom = "10px";
+    }
+
+    const box = contentEl.createEl("div");
+    box.style.padding = "10px";
+    box.style.borderRadius = "6px";
+    box.style.background = "var(--background-secondary)";
+    box.style.fontSize = "13px";
+    box.style.lineHeight = "1.6";
+    box.style.marginBottom = "12px";
+
+    box.createEl("p", {
+      text: "手机端建议使用 GitSync 同步整仓（仓库根目录绑定为 GitSync 目录，Obsidian 打开其中的 src/content）。",
+    }).style.marginTop = "0";
+    box.createEl("p", {
+      text: "1. 开启 GitSync 的自动同步后，打开或切出 Obsidian 会自动拉取与推送。\n2. 也可切到 GitSync App 或下拉通知栏快捷磁贴手动触发同步；推送到 main 后 GitHub Actions 会自动构建发布。",
+    }).style.marginBottom = "0";
+
+    new Setting(contentEl).addButton(btn =>
+      btn
+        .setButtonText("知道了")
+        .setCta()
+        .onClick(() => this.close())
+    );
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
 }
 
 class GitPublishModal extends Modal {
@@ -321,6 +401,29 @@ class GitPublishModal extends Modal {
           if (!this.isRunning) this.close();
         })
       )
+      .addButton(btn =>
+        btn.setButtonText("仅拉取").onClick(async () => {
+          if (this.isRunning) return;
+          this.isRunning = true;
+          this.errorEl.style.display = "none";
+          this.errorEl.setText("");
+          this.renderDynamicSection();
+          btn.setButtonText("拉取中...");
+          try {
+            await this.plugin.pullFromRemote();
+            this.gitState = await this.plugin.inspectGitState();
+            this.isRunning = false;
+            btn.setButtonText("仅拉取");
+            this.renderDynamicSection();
+          } catch (err) {
+            this.isRunning = false;
+            btn.setButtonText("仅拉取");
+            this.errorEl.style.display = "block";
+            this.errorEl.setText(`拉取失败：\n${err.message}`);
+            this.renderDynamicSection();
+          }
+        })
+      )
       .addButton(btn => {
         this.submitBtn = btn;
         btn.setCta().onClick(async () => {
@@ -352,7 +455,7 @@ class GitPublishModal extends Modal {
 
     this.renderDynamicSection();
     setTimeout(() => {
-      if (this.getActiveLines().length > 0) {
+      if (this.getActiveLines().length > 0 && Platform.isDesktopApp) {
         this.commitInputEl?.inputEl?.focus();
       }
     }, 20);
@@ -375,8 +478,21 @@ class NullSkyBlogSettingTab extends PluginSettingTab {
     containerEl.createEl("h2", { text: "NullSkyBlog 适配设置" });
 
     new Setting(containerEl)
-      .setName("本地预览地址")
-      .setDesc("Astro dev 服务地址（含 base 路径，例如 http://localhost:4321/NullSkyBlog）")
+      .setName("线上博客地址（移动端预览）")
+      .setDesc("手机端点击预览时打开的已部署站点地址")
+      .addText(text =>
+        text
+          .setPlaceholder(DEFAULT_SETTINGS.siteUrl)
+          .setValue(this.plugin.settings.siteUrl)
+          .onChange(async val => {
+            this.plugin.settings.siteUrl = val.trim() || DEFAULT_SETTINGS.siteUrl;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("桌面端本地预览地址")
+      .setDesc("桌面端 Astro dev 服务地址（含 base 路径，例如 http://localhost:4321/NullSkyBlog）")
       .addText(text =>
         text
           .setPlaceholder(DEFAULT_SETTINGS.devServerUrl)
@@ -388,7 +504,7 @@ class NullSkyBlogSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("预览时自动启动本地服务")
+      .setName("桌面端预览时自动启动本地服务")
       .setDesc("若本地 pnpm dev 尚未启动，点击预览时自动在后台拉起并打开浏览器")
       .addToggle(toggle =>
         toggle
@@ -400,7 +516,7 @@ class NullSkyBlogSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("默认 Git 提交范围")
+      .setName("桌面端默认 Git 提交范围")
       .setDesc("每次打开推送弹窗时默认选择的提交范围（可在弹窗中临时切换）")
       .addDropdown(dd =>
         dd
@@ -414,7 +530,7 @@ class NullSkyBlogSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("默认推送前先同步远端 (pull --rebase)")
+      .setName("桌面端推送前先同步远端 (pull --rebase)")
       .setDesc("推送前自动拉取远端新提交，减少冲突失败")
       .addToggle(toggle =>
         toggle
@@ -428,7 +544,7 @@ class NullSkyBlogSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("博客仓库根目录（可选覆盖）")
       .setDesc(
-        `留空则自动根据当前 Vault 向上两级定位（当前：${this.plugin.getRepoRoot()}）`
+        `留空则自动根据当前 Vault 向上两级定位（当前：${this.plugin.getRepoRoot() || "未知"}）`
       )
       .addText(text =>
         text
@@ -442,25 +558,111 @@ class NullSkyBlogSettingTab extends PluginSettingTab {
   }
 }
 
+class PromoteToEvergreenModal extends Modal {
+  constructor(app, plugin, file) {
+    super(app);
+    this.plugin = plugin;
+    this.file = file;
+    this.nextTitle = file.basename;
+    this.isSubmitting = false;
+  }
+
+  async submit() {
+    if (this.isSubmitting) return;
+    const cleanName = String(this.nextTitle || "")
+      .replace(/[\\/:*?"<>|]/g, "")
+      .trim();
+    if (!cleanName) {
+      new Notice("标题不能为空");
+      return;
+    }
+    const targetPath = normalizePath(`notes/${cleanName}.md`);
+    if (this.app.vault.getAbstractFileByPath(targetPath)) {
+      new Notice(`目标文件已存在：${targetPath}`);
+      return;
+    }
+    this.isSubmitting = true;
+    try {
+      await this.plugin.promoteWipToEvergreen(this.file, targetPath);
+      this.close();
+    } catch (err) {
+      this.isSubmitting = false;
+      new Notice(`提炼失败：${err.message}`, 6000);
+    }
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.empty();
+    contentEl.createEl("h3", { text: "提炼为常青笔记" });
+
+    const desc = contentEl.createEl("p", {
+      text: "把问题改写成结论，确认后将移入 notes/ 并自动更新双链。",
+    });
+    desc.style.fontSize = "12px";
+    desc.style.color = "var(--text-muted)";
+    desc.style.marginTop = "4px";
+    desc.style.marginBottom = "12px";
+
+    new Setting(contentEl).setName("结论标题").addText(text => {
+      text.setValue(this.nextTitle).onChange(val => {
+        this.nextTitle = val;
+      });
+      text.inputEl.style.width = "100%";
+      text.inputEl.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          this.submit();
+        }
+      });
+      setTimeout(() => {
+        text.inputEl.focus();
+        text.inputEl.select();
+      }, 20);
+    });
+
+    new Setting(contentEl)
+      .addButton(btn =>
+        btn.setButtonText("取消").onClick(() => {
+          if (!this.isSubmitting) this.close();
+        })
+      )
+      .addButton(btn =>
+        btn
+          .setButtonText("移入常青笔记")
+          .setCta()
+          .onClick(() => this.submit())
+      );
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
 module.exports = class NullSkyBlogPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
     this.devChild = null;
     this.gitBadgeTimer = null;
+    this.statusBarEl = null;
+    this.pushStatusBarEl = null;
 
-    this.statusBarEl = this.addStatusBarItem();
-    this.statusBarEl.style.cursor = "pointer";
-    this.statusBarEl.setAttribute("title", "点击在浏览器预览当前博客页面");
-    this.statusBarEl.addEventListener("click", () => {
-      this.previewActiveFile();
-    });
+    if (Platform.isDesktopApp && typeof this.addStatusBarItem === "function") {
+      this.statusBarEl = this.addStatusBarItem();
+      this.statusBarEl.style.cursor = "pointer";
+      this.statusBarEl.setAttribute("title", "点击在浏览器预览当前博客页面");
+      this.statusBarEl.addEventListener("click", () => {
+        this.previewActiveFile();
+      });
 
-    this.pushStatusBarEl = this.addStatusBarItem();
-    this.pushStatusBarEl.style.cursor = "pointer";
-    this.pushStatusBarEl.setAttribute("title", "点击打开 Git 提交并推送弹窗");
-    this.pushStatusBarEl.addEventListener("click", () => {
-      this.openGitPublishModal();
-    });
+      this.pushStatusBarEl = this.addStatusBarItem();
+      this.pushStatusBarEl.style.cursor = "pointer";
+      this.pushStatusBarEl.setAttribute("title", "点击打开 Git 提交并推送弹窗");
+      this.pushStatusBarEl.addEventListener("click", () => {
+        this.openGitPublishModal();
+      });
+    }
 
     this.addRibbonIcon("globe", "在 NullSkyBlog 中预览当前笔记", () => {
       this.previewActiveFile();
@@ -487,26 +689,45 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
       id: "open-notes-garden",
       name: "在浏览器打开常青笔记总览 (/notes)",
       callback: () => {
-        const base = this.settings.devServerUrl.replace(/\/+$/, "");
-        this.openUrlEnsuringServer(`${base}/notes`);
+        const base = this.getPreviewBaseUrl();
+        this.openPreviewUrl(`${base}/notes`);
       },
     });
 
     this.addCommand({
-      id: "start-dev-server",
-      name: "启动本地 Astro 预览服务 (pnpm dev)",
-      callback: () => this.ensureDevServer(true),
+      id: "open-wip-list",
+      name: "在浏览器打开待整理总览 (/wip)",
+      callback: () => {
+        const base = this.getPreviewBaseUrl();
+        this.openPreviewUrl(`${base}/wip`);
+      },
     });
 
+    if (Platform.isDesktopApp) {
+      this.addCommand({
+        id: "start-dev-server",
+        name: "启动本地 Astro 预览服务 (pnpm dev)",
+        callback: () => this.ensureDevServer(true),
+      });
+
+      this.addCommand({
+        id: "git-pull",
+        name: "从远端拉取最新博客内容 (git pull)",
+        callback: () => this.pullFromRemoteWithUi(),
+      });
+    }
+
     this.addCommand({
-      id: "cycle-evergreen-stage",
-      name: "切换常青笔记成熟度 (🌱 种子 → 🌿 培育中 → 🌲 常青)",
+      id: "promote-to-evergreen",
+      name: "提炼为常青笔记（移入 notes/ 并改写为结论标题）",
       checkCallback: checking => {
         const file = this.app.workspace.getActiveFile();
-        if (!(file instanceof TFile) || !file.path.startsWith("notes/")) {
+        if (!(file instanceof TFile) || !file.path.startsWith("wip/")) {
           return false;
         }
-        if (!checking) this.cycleStage(file);
+        if (!checking) {
+          new PromoteToEvergreenModal(this.app, this, file).open();
+        }
         return true;
       },
     });
@@ -539,38 +760,42 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
 
     this.addCommand({
       id: "git-publish",
-      name: "Git 提交并推送到博客仓库",
+      name: Platform.isDesktopApp
+        ? "Git 提交并推送到博客仓库"
+        : "Git 同步说明与当前笔记状态 (GitSync)",
       callback: () => this.openGitPublishModal(),
     });
 
     this.addSettingTab(new NullSkyBlogSettingTab(this.app, this));
 
-    this.registerEvent(
-      this.app.workspace.on("active-leaf-change", () => this.refreshStatusBar())
-    );
-    this.registerEvent(
-      this.app.metadataCache.on("changed", file => {
-        const active = this.app.workspace.getActiveFile();
-        if (active && file && active.path === file.path) {
-          this.refreshStatusBar();
-        }
-      })
-    );
-    this.registerEvent(
-      this.app.vault.on("modify", () => this.scheduleGitBadgeRefresh())
-    );
-    this.registerEvent(
-      this.app.vault.on("create", () => this.scheduleGitBadgeRefresh())
-    );
-    this.registerEvent(
-      this.app.vault.on("delete", () => this.scheduleGitBadgeRefresh())
-    );
-    this.registerEvent(
-      this.app.vault.on("rename", () => this.scheduleGitBadgeRefresh())
-    );
+    if (Platform.isDesktopApp) {
+      this.registerEvent(
+        this.app.workspace.on("active-leaf-change", () => this.refreshStatusBar())
+      );
+      this.registerEvent(
+        this.app.metadataCache.on("changed", file => {
+          const active = this.app.workspace.getActiveFile();
+          if (active && file && active.path === file.path) {
+            this.refreshStatusBar();
+          }
+        })
+      );
+      this.registerEvent(
+        this.app.vault.on("modify", () => this.scheduleGitBadgeRefresh())
+      );
+      this.registerEvent(
+        this.app.vault.on("create", () => this.scheduleGitBadgeRefresh())
+      );
+      this.registerEvent(
+        this.app.vault.on("delete", () => this.scheduleGitBadgeRefresh())
+      );
+      this.registerEvent(
+        this.app.vault.on("rename", () => this.scheduleGitBadgeRefresh())
+      );
 
-    this.refreshStatusBar();
-    this.refreshGitBadge();
+      this.refreshStatusBar();
+      this.refreshGitBadge();
+    }
   }
 
   onunload() {
@@ -592,15 +817,39 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
     await this.saveData(this.settings);
   }
 
+  getPreviewBaseUrl() {
+    const raw = Platform.isDesktopApp
+      ? this.settings.devServerUrl
+      : this.settings.siteUrl || DEFAULT_SETTINGS.siteUrl;
+    return String(raw || "").replace(/\/+$/, "");
+  }
+
+  async openPreviewUrl(targetUrl) {
+    if (Platform.isDesktopApp) {
+      await this.openUrlEnsuringServer(targetUrl);
+      return;
+    }
+    openExternalUrl(targetUrl);
+  }
+
   getRepoRoot() {
     if (this.settings.repoRootOverride) {
       return this.settings.repoRootOverride;
     }
     const basePath = this.app.vault.adapter?.basePath;
-    if (basePath) {
-      return path.resolve(basePath, "..", "..");
+    const node = getDesktopNodeModules();
+    if (basePath && node?.path) {
+      return node.path.resolve(basePath, "..", "..");
     }
-    return process.cwd();
+    if (basePath) {
+      const normalized = String(basePath).replace(/\\/g, "/").replace(/\/+$/, "");
+      const parts = normalized.split("/");
+      if (parts.length > 2) {
+        return parts.slice(0, -2).join("/") || "/";
+      }
+      return normalized;
+    }
+    return typeof process !== "undefined" && process?.cwd ? process.cwd() : "";
   }
 
   refreshStatusBar() {
@@ -622,14 +871,20 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
     const statusText = isDraft ? "草稿" : "公开";
 
     if (info.collection === "notes") {
-      const stage = STAGE_ORDER.includes(fm.stage) ? fm.stage : "seedling";
-      this.statusBarEl.setText(`${STAGE_LABELS[stage]} · ${statusText}`);
+      this.statusBarEl.setText(`🌲 常青笔记 · ${statusText}`);
+    } else if (info.collection === "wip") {
+      this.statusBarEl.setText(`🧩 待整理 · ${statusText}`);
     } else {
       this.statusBarEl.setText(`📄 博客 · ${statusText}`);
     }
   }
 
   async ensureDevServer(notifyIfRunning = false) {
+    const node = getDesktopNodeModules();
+    if (!node) {
+      new Notice("移动端不支持启动本地 Astro 开发服务", 4000);
+      return false;
+    }
     const baseUrl = this.settings.devServerUrl.replace(/\/+$/, "");
     if (await pingUrl(`${baseUrl}/`)) {
       if (notifyIfRunning) {
@@ -642,7 +897,7 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
     new Notice("正在启动 pnpm dev 本地预览服务，请稍候...");
 
     const pnpmCmd = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
-    const child = spawn(pnpmCmd, ["dev"], {
+    const child = node.childProcess.spawn(pnpmCmd, ["dev"], {
       cwd: repoRoot,
       shell: process.platform === "win32",
       windowsHide: true,
@@ -665,6 +920,10 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
   }
 
   async openUrlEnsuringServer(targetUrl) {
+    if (!Platform.isDesktopApp) {
+      openExternalUrl(targetUrl);
+      return;
+    }
     const baseUrl = this.settings.devServerUrl.replace(/\/+$/, "");
     const running = await pingUrl(`${baseUrl}/`);
     if (!running) {
@@ -680,38 +939,38 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
 
   async previewActiveFile() {
     const file = this.app.workspace.getActiveFile();
-    const baseUrl = this.settings.devServerUrl.replace(/\/+$/, "");
+    const baseUrl = this.getPreviewBaseUrl();
     if (!(file instanceof TFile)) {
-      await this.openUrlEnsuringServer(`${baseUrl}/`);
+      await this.openPreviewUrl(`${baseUrl}/`);
       return;
     }
     const cache = this.app.metadataCache.getFileCache(file);
     const fm = cache?.frontmatter || {};
     const info = resolveEntryInfo(file.path, fm.slug);
     if (!info) {
-      new Notice("当前文件不在 posts/ 或 notes/ 目录内，打开博客首页");
-      await this.openUrlEnsuringServer(`${baseUrl}/`);
+      new Notice("当前文件不在 posts/、notes/ 或 wip/ 目录内，打开博客首页");
+      await this.openPreviewUrl(`${baseUrl}/`);
       return;
     }
     if (fm.draft === true || fm.publish === false) {
       new Notice("提示：该笔记目前为草稿状态，页面将返回 404，需先取消 draft", 4500);
     }
-    await this.openUrlEnsuringServer(`${baseUrl}/${info.routePath}`);
+    await this.openPreviewUrl(`${baseUrl}/${info.routePath}`);
   }
 
-  async cycleStage(file) {
-    let nextStage = "seedling";
+  async promoteWipToEvergreen(file, targetPath) {
+    const now = formatShanghaiNow();
     await this.app.fileManager.processFrontMatter(file, fm => {
-      const current = STAGE_ORDER.includes(fm.stage) ? fm.stage : "seedling";
-      nextStage = STAGE_ORDER[(STAGE_ORDER.indexOf(current) + 1) % STAGE_ORDER.length];
-      fm.stage = nextStage;
+      if ("stage" in fm) delete fm.stage;
+      if ("title" in fm) delete fm.title;
       if (!fm.pubDatetime && !fm.created) {
-        fm.pubDatetime = formatShanghaiNow();
+        fm.pubDatetime = now;
       }
-      fm.modDatetime = formatShanghaiNow();
+      fm.modDatetime = now;
     });
+    await this.app.fileManager.renameFile(file, targetPath);
     this.refreshStatusBar();
-    new Notice(`已切换阶段为：${STAGE_LABELS[nextStage]}`);
+    new Notice(`已提炼为常青笔记：${targetPath}`);
   }
 
   async toggleDraft(file) {
@@ -741,6 +1000,7 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
   }
 
   scheduleGitBadgeRefresh() {
+    if (!Platform.isDesktopApp) return;
     if (this.gitBadgeTimer) {
       clearTimeout(this.gitBadgeTimer);
     }
@@ -868,7 +1128,40 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
     }
   }
 
+  async pullFromRemote() {
+    const state = await this.inspectGitState();
+    const { repoRoot, branch, remote, upstream } = state;
+    if (upstream) {
+      await runCommand("git", ["pull", "--rebase", "--autostash"], repoRoot);
+    } else {
+      await runCommand(
+        "git",
+        ["pull", "--rebase", "--autostash", remote, branch],
+        repoRoot
+      );
+    }
+    await this.refreshGitBadge();
+    new Notice("已从远端拉取最新内容！");
+  }
+
+  async pullFromRemoteWithUi() {
+    if (!Platform.isDesktopApp) {
+      new MobileGitSyncModal(this.app, this).open();
+      return;
+    }
+    try {
+      new Notice("正在拉取远端更新...");
+      await this.pullFromRemote();
+    } catch (err) {
+      new Notice(`拉取失败：${err.message}`, 6000);
+    }
+  }
+
   async openGitPublishModal() {
+    if (!Platform.isDesktopApp) {
+      new MobileGitSyncModal(this.app, this).open();
+      return;
+    }
     try {
       const state = await this.inspectGitState();
       this.refreshGitBadge();

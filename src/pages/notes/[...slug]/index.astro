@@ -9,12 +9,7 @@ import BacklinksPanel from "@/components/BacklinksPanel.astro";
 import ArticleEnhancements from "@/components/ArticleEnhancements.astro";
 import { getNoteSlug, getNoteUrl } from "@/utils/getPostPaths";
 import { getSortedPosts } from "@/utils/getSortedPosts";
-import {
-  getEntryDates,
-  getEntryStage,
-  getEntryTitle,
-  NOTE_STAGE_META,
-} from "@/utils/entryMeta";
+import { getEntryDates, getEntryTitle } from "@/utils/entryMeta";
 import { slugifyStr } from "@/utils/slugify";
 import { toTransitionName } from "@/utils/toTransitionName";
 import EditPost from "@/pages/posts/[...slug]/_components/EditPost.astro";
@@ -43,8 +38,6 @@ const locale = Astro.currentLocale ?? config.site.lang;
 
 const title = getEntryTitle(note);
 const { pubDatetime, modDatetime } = getEntryDates(note);
-const stage = getEntryStage(note);
-const stageMeta = NOTE_STAGE_META[stage];
 
 const {
   description,
@@ -92,11 +85,8 @@ const ogImage = ogImageUrl
     data-pagefind-body
   >
     <div class="mb-2 flex flex-wrap items-center gap-2">
-      <span
-        class="border-accent/40 bg-accent/10 text-accent rounded-full border px-2.5 py-0.5 text-xs font-medium"
-        title={stageMeta.description}
-      >
-        {stageMeta.emoji} 常青笔记 · {stageMeta.label}
+      <span class="border-accent/40 bg-accent/10 text-accent rounded-full border px-2.5 py-0.5 text-xs font-medium">
+        🌲 常青笔记
       </span>
       {
         aliases.length > 0 && (

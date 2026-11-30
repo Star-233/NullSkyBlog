@@ -95,10 +95,7 @@ const graphUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, "")}/vault-graph.js
       if (!node) return;
 
       titleEl.textContent = node.title;
-      badgeEl.textContent =
-        node.collection === "notes"
-          ? `${node.stageEmoji} ${node.stageLabel}`
-          : "📄 文章";
+      badgeEl.textContent = `${node.kindEmoji} ${node.kindLabel}`;
       summaryEl.textContent = node.summary || "暂无摘要";
       popover.classList.remove("hidden");
       positionPopover(linkEl);

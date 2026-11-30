@@ -1,6 +1,6 @@
 ---
 import { getBacklinksForUrl } from "@/utils/obsidian/vaultIndex";
-import { NOTE_STAGE_META } from "@/utils/entryMeta";
+import { ENTRY_KIND_META } from "@/utils/entryMeta";
 
 type Props = {
   targetUrl: string;
@@ -23,7 +23,7 @@ const backlinks = getBacklinksForUrl(targetUrl);
       </div>
       <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {backlinks.map(item => {
-          const stageMeta = NOTE_STAGE_META[item.sourceStage];
+          const kindMeta = ENTRY_KIND_META[item.sourceCollection];
           return (
             <li class="border-border bg-background hover:border-accent rounded-md border p-3 transition">
               <div class="mb-1 flex items-center justify-between gap-2">
@@ -35,9 +35,7 @@ const backlinks = getBacklinksForUrl(targetUrl);
                   {item.sourceTitle}
                 </a>
                 <span class="text-muted-foreground shrink-0 text-xs">
-                  {item.sourceCollection === "notes"
-                    ? `${stageMeta.emoji} ${stageMeta.label}`
-                    : "📄 文章"}
+                  {kindMeta.emoji} {kindMeta.label}
                 </span>
               </div>
               {item.snippet && (

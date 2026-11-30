@@ -12,7 +12,8 @@ import config from "@/config";
 
 const posts = await getCollection("posts");
 const notes = await getCollection("notes");
-const tags = getUniqueTags([...posts, ...notes]);
+const wip = await getCollection("wip");
+const tags = getUniqueTags([...posts, ...notes, ...wip]);
 
 const locale = Astro.currentLocale ?? config.site.lang;
 const t = useTranslations(locale);

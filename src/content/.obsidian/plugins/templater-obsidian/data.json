@@ -15,6 +15,10 @@
       "template": "templates/常青笔记模板.md"
     },
     {
+      "folder": "wip",
+      "template": "templates/待整理模板.md"
+    },
+    {
       "folder": "pages",
       "template": "templates/博客文章模板.md"
     },

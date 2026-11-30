@@ -1,10 +1,9 @@
 ---
 import { getEntryUrl } from "@/utils/getPostPaths";
 import {
+  ENTRY_KIND_META,
   getEntryDates,
-  getEntryStage,
   getEntryTitle,
-  NOTE_STAGE_META,
   type VaultCollectionEntry,
 } from "@/utils/entryMeta";
 import { toTransitionName } from "@/utils/toTransitionName";
@@ -18,8 +17,7 @@ const { variant: Heading = "h2", id, collection, data, filePath } = Astro.props;
 
 const title = getEntryTitle({ id, filePath, data });
 const { pubDatetime, modDatetime } = getEntryDates({ filePath, data });
-const stageMeta =
-  collection === "notes" ? NOTE_STAGE_META[getEntryStage(Astro.props)] : null;
+const kindMeta = collection !== "posts" ? ENTRY_KIND_META[collection] : null;
 const description = data.description;
 ---
 
@@ -38,12 +36,12 @@ const description = data.description;
       </Heading>
     </a>
     {
-      stageMeta && (
+      kindMeta && (
         <span
           class="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-xs"
-          title={stageMeta.description}
+          title={kindMeta.description}
         >
-          {stageMeta.emoji} {stageMeta.label}
+          {kindMeta.emoji} {kindMeta.label}
         </span>
       )
     }

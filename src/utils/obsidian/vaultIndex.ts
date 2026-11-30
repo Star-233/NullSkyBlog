@@ -8,8 +8,6 @@ import {
 } from "../vaultPaths";
 import { slugifyStr } from "../slugify";
 
-export type VaultNoteStage = "seedling" | "budding" | "evergreen";
-
 export interface VaultEntryMeta {
   collection: VaultCollectionName;
   id: string;
@@ -19,7 +17,6 @@ export interface VaultEntryMeta {
   title: string;
   aliases: string[];
   tags: string[];
-  stage: VaultNoteStage;
   description: string;
   excerpt: string;
   url: string;
@@ -43,7 +40,6 @@ export interface BacklinkItem {
   sourceUrl: string;
   sourceTitle: string;
   sourceCollection: VaultCollectionName;
-  sourceStage: VaultNoteStage;
   snippet: string;
 }
 
@@ -335,7 +331,7 @@ export function getVaultIndex(forceRefresh = false): VaultIndexSnapshot {
   collectFilesRecursive(
     contentRoot,
     contentRoot,
-    new Set(["templates"]),
+    new Set(["templates", "inbox"]),
     allFiles
   );
 
@@ -353,7 +349,7 @@ export function getVaultIndex(forceRefresh = false): VaultIndexSnapshot {
 
     if (ext === ".md" || ext === ".mdx") {
       const top = relFromContent.split("/")[0];
-      if (top !== "posts" && top !== "notes") continue;
+      if (top !== "posts" && top !== "notes" && top !== "wip") continue;
 
       const collection: VaultCollectionName = top;
       const relInCollection = relFromContent
@@ -393,16 +389,6 @@ export function getVaultIndex(forceRefresh = false): VaultIndexSnapshot {
           ? data.title.trim()
           : basename;
       const draft = Boolean(data.draft) || data.publish === false;
-      const stageRaw =
-        typeof data.stage === "string" ? data.stage.trim().toLowerCase() : "";
-      const stage: VaultNoteStage =
-        stageRaw === "seedling" ||
-        stageRaw === "budding" ||
-        stageRaw === "evergreen"
-          ? stageRaw
-          : collection === "notes"
-            ? "seedling"
-            : "evergreen";
       const aliases = toStringArray(data.aliases);
       const tags = toStringArray(data.tags);
       const description =
@@ -420,7 +406,6 @@ export function getVaultIndex(forceRefresh = false): VaultIndexSnapshot {
         title,
         aliases,
         tags,
-        stage,
         description,
         excerpt: buildExcerpt(body),
         url,
@@ -484,7 +469,7 @@ export function getVaultIndex(forceRefresh = false): VaultIndexSnapshot {
     registerLookupKey(entryByKey, entry.relFromContent, entry, true);
     registerLookupKey(
       entryByKey,
-      entry.relFromContent.replace(/^(posts|notes)\//, ""),
+      entry.relFromContent.replace(/^(posts|notes|wip)\//, ""),
       entry,
       true
     );
@@ -531,7 +516,6 @@ export function getVaultIndex(forceRefresh = false): VaultIndexSnapshot {
       sourceUrl: sourceEntry.url,
       sourceTitle: sourceEntry.title,
       sourceCollection: sourceEntry.collection,
-      sourceStage: sourceEntry.stage,
       snippet,
     });
     backlinksByUrl.set(key, list);

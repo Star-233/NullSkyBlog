@@ -5,7 +5,7 @@ import {
   resolveVaultMediaTarget,
   resolveVaultNoteTarget,
 } from "./vaultIndex";
-import { NOTE_STAGE_META } from "../entryMeta";
+import { ENTRY_KIND_META } from "../entryMeta";
 
 interface MdastNode {
   type: string;
@@ -109,13 +109,13 @@ function renderNoteTransclusionHtml(
     return `<span class="obsidian-wikilink-unresolved" title="嵌入笔记未找到或为草稿">${escapeHtml(label)}</span>`;
   }
 
-  const stageMeta = NOTE_STAGE_META[target.stage];
+  const kindMeta = ENTRY_KIND_META[target.collection];
   const anchor = headingRef ? `#${slugifyHeadingAnchor(headingRef)}` : "";
   const fullUrl = `${target.url}${anchor}`;
   const headingSuffix = headingRef ? ` § ${escapeHtml(headingRef)}` : "";
   const summary = target.description || target.excerpt;
 
-  return `<aside class="obsidian-transclusion" data-wikilink-url="${escapeHtml(target.url)}"><div class="obsidian-transclusion-header"><a href="${escapeHtml(fullUrl)}" class="obsidian-wikilink font-semibold" data-wikilink-url="${escapeHtml(target.url)}">${escapeHtml(target.title)}${headingSuffix}</a><span class="obsidian-transclusion-stage">${stageMeta.emoji} ${escapeHtml(stageMeta.label)}</span></div>${summary ? `<p class="obsidian-transclusion-excerpt">${escapeHtml(summary)}</p>` : ""}</aside>`;
+  return `<aside class="obsidian-transclusion" data-wikilink-url="${escapeHtml(target.url)}"><div class="obsidian-transclusion-header"><a href="${escapeHtml(fullUrl)}" class="obsidian-wikilink font-semibold" data-wikilink-url="${escapeHtml(target.url)}">${escapeHtml(target.title)}${headingSuffix}</a><span class="obsidian-transclusion-stage">${kindMeta.emoji} ${escapeHtml(kindMeta.label)}</span></div>${summary ? `<p class="obsidian-transclusion-excerpt">${escapeHtml(summary)}</p>` : ""}</aside>`;
 }
 
 function transformTextSegment(

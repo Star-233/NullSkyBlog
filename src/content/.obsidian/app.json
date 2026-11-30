@@ -1,7 +1,7 @@
 {
   "attachmentFolderPath": "attachments",
   "newFileLocation": "folder",
-  "newFileFolderPath": "notes",
+  "newFileFolderPath": "inbox",
   "useMarkdownLinks": false,
   "strictLineBreaks": false,
   "showUnsupportedFiles": true,

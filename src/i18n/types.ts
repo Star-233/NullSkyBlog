@@ -3,6 +3,7 @@ export interface UIStrings {
     home: string;
     posts: string;
     notes: string;
+    wip: string;
     tags: string;
     about: string;
     archives: string;

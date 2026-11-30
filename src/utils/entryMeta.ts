@@ -1,31 +1,31 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { CollectionEntry } from "astro:content";
+import type { VaultCollectionName } from "./vaultPaths";
 
 export type VaultCollectionEntry =
   | CollectionEntry<"posts">
-  | CollectionEntry<"notes">;
+  | CollectionEntry<"notes">
+  | CollectionEntry<"wip">;
 
-export type NoteStage = "seedling" | "budding" | "evergreen";
-
-export const NOTE_STAGE_META: Record<
-  NoteStage,
+export const ENTRY_KIND_META: Record<
+  VaultCollectionName,
   { label: string; emoji: string; description: string }
 > = {
-  seedling: {
-    label: "种子",
-    emoji: "🌱",
-    description: "初步想法与零散记录，正在生长",
+  posts: {
+    label: "文章",
+    emoji: "📄",
+    description: "博客文章",
   },
-  budding: {
-    label: "培育中",
-    emoji: "🌿",
-    description: "已有结构与关联，仍在持续打磨",
-  },
-  evergreen: {
-    label: "常青",
+  notes: {
+    label: "常青笔记",
     emoji: "🌲",
-    description: "观点相对成熟，可被长期引用",
+    description: "验证过的明确观点，可被长期引用",
+  },
+  wip: {
+    label: "待整理",
+    emoji: "🧩",
+    description: "还没想透的问题、初步猜想与攒起来的样例",
   },
 };
 
@@ -101,11 +101,6 @@ export function getEntryDates(entry: {
     fallback.birthtime;
   const modDatetime = entry.data.modDatetime ?? entry.data.updated ?? null;
   return { pubDatetime, modDatetime };
-}
-
-export function getEntryStage(entry: VaultCollectionEntry): NoteStage {
-  if (entry.data.stage) return entry.data.stage;
-  return entry.collection === "notes" ? "seedling" : "evergreen";
 }
 
 export function isEntryDraft(entry: {

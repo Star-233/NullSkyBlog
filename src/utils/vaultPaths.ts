@@ -1,9 +1,10 @@
 import { slugifyStr } from "./slugify";
 
-export type VaultCollectionName = "posts" | "notes";
+export type VaultCollectionName = "posts" | "notes" | "wip";
 
 export const BLOG_PATH = "src/content/posts";
 export const NOTES_PATH = "src/content/notes";
+export const WIP_PATH = "src/content/wip";
 
 function stripCollectionPrefix(
   filePath: string | undefined,
@@ -41,7 +42,12 @@ export function getEntrySlugPath(
   id: string,
   filePath: string | undefined
 ): string {
-  const collectionBase = collection === "notes" ? NOTES_PATH : BLOG_PATH;
+  const collectionBase =
+    collection === "notes"
+      ? NOTES_PATH
+      : collection === "wip"
+        ? WIP_PATH
+        : BLOG_PATH;
   const pathSegments = getEntryPathSegments(filePath, collectionBase);
   const slug = getIdSlug(id);
   return pathSegments.length > 0 ? [...pathSegments, slug].join("/") : slug;

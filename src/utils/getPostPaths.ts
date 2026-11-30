@@ -18,7 +18,7 @@ export function getEntryUrl(
   filePath: string | undefined,
   locale: string | undefined = config.site.lang
 ): string {
-  const routePrefix = collection === "notes" ? "notes" : "posts";
+  const routePrefix = collection;
   return getRelativeLocaleUrl(
     locale,
     `${routePrefix}/${getEntrySlugPath(collection, id, filePath)}`
@@ -58,4 +58,16 @@ export function getNoteUrl(
   locale: string | undefined = config.site.lang
 ): string {
   return getEntryUrl("notes", id, filePath, locale);
+}
+
+export function getWipSlug(id: string, filePath: string | undefined): string {
+  return getEntrySlug("wip", id, filePath);
+}
+
+export function getWipUrl(
+  id: string,
+  filePath: string | undefined,
+  locale: string | undefined = config.site.lang
+): string {
+  return getEntryUrl("wip", id, filePath, locale);
 }
