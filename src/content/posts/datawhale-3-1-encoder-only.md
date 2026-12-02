@@ -9,7 +9,7 @@ tags:
   - "LLM"
 description: "Happy-LLM 3.1 Encoder-only PLM 核心笔记：预训练-微调拆分、BERT 的双向编码与 80/10/10 遮蔽补丁、RoBERTa 与 ALBERT 的核心结论。"
 ---
-原文链接：第三章 预训练语言模型 - 3.1 Encoder-only PLM
+原文链接：[Happy-LLM 第三章 预训练语言模型 · 3.1 Encoder-only PLM](https://datawhalechina.github.io/happy-llm/#/./chapter3/%E7%AC%AC%E4%B8%89%E7%AB%A0%20%E9%A2%84%E8%AE%AD%E7%BB%83%E8%AF%AD%E8%A8%80%E6%A8%A1%E5%9E%8B?id=_31-encoder-only-plm)
 前置笔记：[[预训练加微调把“学语言”和“学任务”拆开，学语言本身不需要大量标注，从而降低标注成本]]
 
 **1. 三条路线**
