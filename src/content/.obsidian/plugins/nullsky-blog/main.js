@@ -76,12 +76,6 @@ function resolveEntryInfo(filePath, frontmatterSlug) {
   if (normalized.startsWith("posts/")) {
     collection = "posts";
     rel = normalized.slice("posts/".length);
-  } else if (normalized.startsWith("notes/")) {
-    collection = "notes";
-    rel = normalized.slice("notes/".length);
-  } else if (normalized.startsWith("wip/")) {
-    collection = "wip";
-    rel = normalized.slice("wip/".length);
   } else {
     return null;
   }
@@ -204,7 +198,7 @@ class MobileGitSyncModal extends Modal {
   onOpen() {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.createEl("h3", { text: "移动端 Git 同步 (GitSync)" });
+    contentEl.createEl("h3", { text: "移动端内容同步 (Syncthing)" });
 
     const active = this.app.workspace.getActiveFile();
     if (active instanceof TFile) {
@@ -213,7 +207,7 @@ class MobileGitSyncModal extends Modal {
       const info = resolveEntryInfo(active.path, fm.slug);
       const isDraft = Boolean(fm.draft) || fm.publish === false;
       const statusText = info
-        ? `当前笔记：${active.basename}（${isDraft ? "草稿，不会发布" : "公开，推送后自动上线"}）`
+        ? `当前笔记：${active.basename}（${isDraft ? "草稿，不会发布" : "公开，同步回电脑推送后上线"}）`
         : `当前文件：${active.path}`;
       const statusEl = contentEl.createEl("p", { text: statusText });
       statusEl.style.fontSize = "12px";
@@ -230,10 +224,10 @@ class MobileGitSyncModal extends Modal {
     box.style.marginBottom = "12px";
 
     box.createEl("p", {
-      text: "手机端建议使用 GitSync 同步整仓（仓库根目录绑定为 GitSync 目录，Obsidian 打开其中的 src/content）。",
+      text: "多端内容通过 Syncthing 同步（Folder ID：nullskyblog-content），局域网内直连，外网经 tmod 云端节点中转。",
     }).style.marginTop = "0";
     box.createEl("p", {
-      text: "1. 开启 GitSync 的自动同步后，打开或切出 Obsidian 会自动拉取与推送。\n2. 也可切到 GitSync App 或下拉通知栏快捷磁贴手动触发同步；推送到 main 后 GitHub Actions 会自动构建发布。",
+      text: "1. 手机端在 Syncthing-Fork 中保持该目录启用，Obsidian 直接打开该目录。\n2. 线上发布统一在主电脑点击“推送”完成（GitHub Actions 自动构建部署）。",
     }).style.marginBottom = "0";
 
     new Setting(contentEl).addButton(btn =>
@@ -558,88 +552,6 @@ class NullSkyBlogSettingTab extends PluginSettingTab {
   }
 }
 
-class PromoteToEvergreenModal extends Modal {
-  constructor(app, plugin, file) {
-    super(app);
-    this.plugin = plugin;
-    this.file = file;
-    this.nextTitle = file.basename;
-    this.isSubmitting = false;
-  }
-
-  async submit() {
-    if (this.isSubmitting) return;
-    const cleanName = String(this.nextTitle || "")
-      .replace(/[\\/:*?"<>|]/g, "")
-      .trim();
-    if (!cleanName) {
-      new Notice("标题不能为空");
-      return;
-    }
-    const targetPath = normalizePath(`notes/${cleanName}.md`);
-    if (this.app.vault.getAbstractFileByPath(targetPath)) {
-      new Notice(`目标文件已存在：${targetPath}`);
-      return;
-    }
-    this.isSubmitting = true;
-    try {
-      await this.plugin.promoteWipToEvergreen(this.file, targetPath);
-      this.close();
-    } catch (err) {
-      this.isSubmitting = false;
-      new Notice(`提炼失败：${err.message}`, 6000);
-    }
-  }
-
-  onOpen() {
-    const { contentEl } = this;
-    contentEl.empty();
-    contentEl.createEl("h3", { text: "提炼为常青笔记" });
-
-    const desc = contentEl.createEl("p", {
-      text: "把问题改写成结论，确认后将移入 notes/ 并自动更新双链。",
-    });
-    desc.style.fontSize = "12px";
-    desc.style.color = "var(--text-muted)";
-    desc.style.marginTop = "4px";
-    desc.style.marginBottom = "12px";
-
-    new Setting(contentEl).setName("结论标题").addText(text => {
-      text.setValue(this.nextTitle).onChange(val => {
-        this.nextTitle = val;
-      });
-      text.inputEl.style.width = "100%";
-      text.inputEl.addEventListener("keydown", e => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          this.submit();
-        }
-      });
-      setTimeout(() => {
-        text.inputEl.focus();
-        text.inputEl.select();
-      }, 20);
-    });
-
-    new Setting(contentEl)
-      .addButton(btn =>
-        btn.setButtonText("取消").onClick(() => {
-          if (!this.isSubmitting) this.close();
-        })
-      )
-      .addButton(btn =>
-        btn
-          .setButtonText("移入常青笔记")
-          .setCta()
-          .onClick(() => this.submit())
-      );
-  }
-
-  onClose() {
-    this.contentEl.empty();
-  }
-}
-
 module.exports = class NullSkyBlogPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
@@ -685,24 +597,6 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
       },
     });
 
-    this.addCommand({
-      id: "open-notes-garden",
-      name: "在浏览器打开常青笔记总览 (/notes)",
-      callback: () => {
-        const base = this.getPreviewBaseUrl();
-        this.openPreviewUrl(`${base}/notes`);
-      },
-    });
-
-    this.addCommand({
-      id: "open-wip-list",
-      name: "在浏览器打开待整理总览 (/wip)",
-      callback: () => {
-        const base = this.getPreviewBaseUrl();
-        this.openPreviewUrl(`${base}/wip`);
-      },
-    });
-
     if (Platform.isDesktopApp) {
       this.addCommand({
         id: "start-dev-server",
@@ -716,21 +610,6 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
         callback: () => this.pullFromRemoteWithUi(),
       });
     }
-
-    this.addCommand({
-      id: "promote-to-evergreen",
-      name: "提炼为常青笔记（移入 notes/ 并改写为结论标题）",
-      checkCallback: checking => {
-        const file = this.app.workspace.getActiveFile();
-        if (!(file instanceof TFile) || !file.path.startsWith("wip/")) {
-          return false;
-        }
-        if (!checking) {
-          new PromoteToEvergreenModal(this.app, this, file).open();
-        }
-        return true;
-      },
-    });
 
     this.addCommand({
       id: "toggle-draft",
@@ -762,7 +641,7 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
       id: "git-publish",
       name: Platform.isDesktopApp
         ? "Git 提交并推送到博客仓库"
-        : "Git 同步说明与当前笔记状态 (GitSync)",
+        : "多端同步说明与当前笔记状态 (Syncthing)",
       callback: () => this.openGitPublishModal(),
     });
 
@@ -870,13 +749,7 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
     const isDraft = Boolean(fm.draft) || fm.publish === false;
     const statusText = isDraft ? "草稿" : "公开";
 
-    if (info.collection === "notes") {
-      this.statusBarEl.setText(`🌲 常青笔记 · ${statusText}`);
-    } else if (info.collection === "wip") {
-      this.statusBarEl.setText(`🧩 待整理 · ${statusText}`);
-    } else {
-      this.statusBarEl.setText(`📄 博客 · ${statusText}`);
-    }
+    this.statusBarEl.setText(`📄 博客 · ${statusText}`);
   }
 
   async ensureDevServer(notifyIfRunning = false) {
@@ -948,7 +821,7 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
     const fm = cache?.frontmatter || {};
     const info = resolveEntryInfo(file.path, fm.slug);
     if (!info) {
-      new Notice("当前文件不在 posts/、notes/ 或 wip/ 目录内，打开博客首页");
+      new Notice("当前文件不在 posts/ 目录内，打开博客首页");
       await this.openPreviewUrl(`${baseUrl}/`);
       return;
     }
@@ -956,21 +829,6 @@ module.exports = class NullSkyBlogPlugin extends Plugin {
       new Notice("提示：该笔记目前为草稿状态，页面将返回 404，需先取消 draft", 4500);
     }
     await this.openPreviewUrl(`${baseUrl}/${info.routePath}`);
-  }
-
-  async promoteWipToEvergreen(file, targetPath) {
-    const now = formatShanghaiNow();
-    await this.app.fileManager.processFrontMatter(file, fm => {
-      if ("stage" in fm) delete fm.stage;
-      if ("title" in fm) delete fm.title;
-      if (!fm.pubDatetime && !fm.created) {
-        fm.pubDatetime = now;
-      }
-      fm.modDatetime = now;
-    });
-    await this.app.fileManager.renameFile(file, targetPath);
-    this.refreshStatusBar();
-    new Notice(`已提炼为常青笔记：${targetPath}`);
   }
 
   async toggleDraft(file) {

@@ -4,8 +4,6 @@ export default {
   nav: {
     home: "首页",
     posts: "文章",
-    notes: "常青笔记",
-    wip: "待整理",
     tags: "标签",
     about: "关于",
     archives: "归档",

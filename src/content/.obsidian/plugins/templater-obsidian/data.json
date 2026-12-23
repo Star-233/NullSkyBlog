@@ -11,12 +11,12 @@
   "user_scripts_folder": "",
   "folder_templates": [
     {
-      "folder": "notes",
-      "template": "templates/常青笔记模板.md"
+      "folder": "observations",
+      "template": "templates/观察笔记模板.md"
     },
     {
-      "folder": "wip",
-      "template": "templates/待整理模板.md"
+      "folder": "blockers",
+      "template": "templates/卡点笔记模板.md"
     },
     {
       "folder": "pages",

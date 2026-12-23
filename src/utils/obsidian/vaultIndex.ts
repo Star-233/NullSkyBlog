@@ -349,7 +349,7 @@ export function getVaultIndex(forceRefresh = false): VaultIndexSnapshot {
 
     if (ext === ".md" || ext === ".mdx") {
       const top = relFromContent.split("/")[0];
-      if (top !== "posts" && top !== "notes" && top !== "wip") continue;
+      if (top !== "posts") continue;
 
       const collection: VaultCollectionName = top;
       const relInCollection = relFromContent
@@ -541,7 +541,7 @@ export function getVaultIndex(forceRefresh = false): VaultIndexSnapshot {
       }
     }
 
-    // Match standard markdown links pointing to internal /posts/... or /notes/...
+    // Match standard markdown links pointing to internal /posts/...
     for (const match of cleanBody.matchAll(MD_LINK_RE)) {
       const href = (match[1] ?? "").split("#")[0]?.replace(/\/+$/, "");
       if (!href) continue;

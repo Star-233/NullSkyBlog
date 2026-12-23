@@ -47,27 +47,3 @@ export function getPostUrl(
 ): string {
   return getEntryUrl("posts", id, filePath, locale);
 }
-
-export function getNoteSlug(id: string, filePath: string | undefined): string {
-  return getEntrySlug("notes", id, filePath);
-}
-
-export function getNoteUrl(
-  id: string,
-  filePath: string | undefined,
-  locale: string | undefined = config.site.lang
-): string {
-  return getEntryUrl("notes", id, filePath, locale);
-}
-
-export function getWipSlug(id: string, filePath: string | undefined): string {
-  return getEntrySlug("wip", id, filePath);
-}
-
-export function getWipUrl(
-  id: string,
-  filePath: string | undefined,
-  locale: string | undefined = config.site.lang
-): string {
-  return getEntryUrl("wip", id, filePath, locale);
-}

@@ -13,7 +13,7 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 
 /**
- * Determines whether a post or evergreen note is eligible to be listed/rendered.
+ * Determines whether a post is eligible to be listed/rendered.
  *
  * - Excludes drafts (`draft: true` or `publish: false`) always
  * - In production, excludes entries whose `pubDatetime` falls on a later calendar

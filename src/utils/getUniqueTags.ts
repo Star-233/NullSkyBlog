@@ -8,7 +8,7 @@ type Tag = {
 };
 
 /**
- * Builds a de-duplicated, sorted tag list from posts and/or notes.
+ * Builds a de-duplicated, sorted tag list from posts.
  */
 export function getUniqueTags(entries: VaultCollectionEntry[]) {
   const tags: Tag[] = entries

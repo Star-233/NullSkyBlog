@@ -4,8 +4,6 @@ export default {
   nav: {
     home: "Home",
     posts: "Posts",
-    notes: "Notes",
-    wip: "WIP",
     tags: "Tags",
     about: "About",
     archives: "Archives",

@@ -3,10 +3,7 @@ import path from "node:path";
 import type { CollectionEntry } from "astro:content";
 import type { VaultCollectionName } from "./vaultPaths";
 
-export type VaultCollectionEntry =
-  | CollectionEntry<"posts">
-  | CollectionEntry<"notes">
-  | CollectionEntry<"wip">;
+export type VaultCollectionEntry = CollectionEntry<"posts">;
 
 export const ENTRY_KIND_META: Record<
   VaultCollectionName,
@@ -16,16 +13,6 @@ export const ENTRY_KIND_META: Record<
     label: "文章",
     emoji: "📄",
     description: "博客文章",
-  },
-  notes: {
-    label: "常青笔记",
-    emoji: "🌲",
-    description: "验证过的明确观点，可被长期引用",
-  },
-  wip: {
-    label: "待整理",
-    emoji: "🧩",
-    description: "还没想透的问题、初步猜想与攒起来的样例",
   },
 };
 

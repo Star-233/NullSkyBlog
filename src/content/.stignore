@@ -1,0 +1,4 @@
+.obsidian/workspace*.json
+.obsidian/workspaces*.json
+.obsidian/cache
+.trash

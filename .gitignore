@@ -37,3 +37,7 @@ src/content/.obsidian/workspace*.json
 src/content/.obsidian/workspaces*.json
 src/content/.obsidian/cache/
 src/content/.trash/
+
+# Syncthing conflict files (keep visible locally, never commit/publish)
+*.sync-conflict-*
+

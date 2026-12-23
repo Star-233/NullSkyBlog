@@ -2,9 +2,9 @@ import { defineCollection, type SchemaContext } from "astro:content";
 import { z } from "astro/zod";
 import { glob } from "astro/loaders";
 import config from "@/config";
-import { BLOG_PATH, NOTES_PATH, WIP_PATH } from "@/utils/vaultPaths";
+import { BLOG_PATH } from "@/utils/vaultPaths";
 
-export { BLOG_PATH, NOTES_PATH, WIP_PATH };
+export { BLOG_PATH };
 
 const stringArraySchema = z
   .union([z.array(z.coerce.string()), z.coerce.string()])
@@ -74,16 +74,6 @@ const posts = defineCollection({
   schema: ({ image }) => baseContentSchema({ image }),
 });
 
-const notes = defineCollection({
-  loader: glob({ pattern: "**/[^_.]*.{md,mdx}", base: `./${NOTES_PATH}` }),
-  schema: ({ image }) => baseContentSchema({ image }),
-});
-
-const wip = defineCollection({
-  loader: glob({ pattern: "**/[^_.]*.{md,mdx}", base: `./${WIP_PATH}` }),
-  schema: ({ image }) => baseContentSchema({ image }),
-});
-
 const pages = defineCollection({
   loader: glob({ pattern: "**/[^_.]*.{md,mdx}", base: "./src/content/pages" }),
   schema: z.object({
@@ -94,4 +84,4 @@ const pages = defineCollection({
   }),
 });
 
-export const collections = { posts, notes, wip, pages };
+export const collections = { posts, pages };

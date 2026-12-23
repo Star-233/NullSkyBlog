@@ -1,0 +1,9 @@
+{
+  "id": "note-versions",
+  "name": "笔记版本与归档",
+  "version": "2.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "保存 Markdown 笔记版本快照，归档笔记并支持恢复。",
+  "author": "NullSkyBlog",
+  "isDesktopOnly": false
+}

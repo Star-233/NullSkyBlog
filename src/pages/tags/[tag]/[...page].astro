@@ -16,9 +16,7 @@ import config from "@/config";
 
 export async function getStaticPaths({ paginate }: GetStaticPathsOptions) {
   const posts = await getCollection("posts");
-  const notes = await getCollection("notes");
-  const wip = await getCollection("wip");
-  const allEntries = [...posts, ...notes, ...wip];
+  const allEntries = [...posts];
   const tags = getUniqueTags(allEntries);
 
   return tags.flatMap(({ tag, tagName }) => {

@@ -1,7 +1,6 @@
 ---
 import { getEntryUrl } from "@/utils/getPostPaths";
 import {
-  ENTRY_KIND_META,
   getEntryDates,
   getEntryTitle,
   type VaultCollectionEntry,
@@ -17,7 +16,6 @@ const { variant: Heading = "h2", id, collection, data, filePath } = Astro.props;
 
 const title = getEntryTitle({ id, filePath, data });
 const { pubDatetime, modDatetime } = getEntryDates({ filePath, data });
-const kindMeta = collection !== "posts" ? ENTRY_KIND_META[collection] : null;
 const description = data.description;
 ---
 
@@ -35,16 +33,6 @@ const description = data.description;
         {title}
       </Heading>
     </a>
-    {
-      kindMeta && (
-        <span
-          class="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-xs"
-          title={kindMeta.description}
-        >
-          {kindMeta.emoji} {kindMeta.label}
-        </span>
-      )
-    }
   </div>
   <Datetime {pubDatetime} {modDatetime} timezone={data.timezone} />
   {description && <p>{description}</p>}
